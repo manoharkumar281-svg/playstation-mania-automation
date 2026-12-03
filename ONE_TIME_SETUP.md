@@ -9,9 +9,9 @@ link a billing account or add a card. Save tokens only in GitHub Actions Secrets
 1. The public repository already exists at
    `manoharkumar281-svg/playstation-mania-automation`. Its source is visible to
    everyone, and secret scanning plus push protection are enabled.
-2. Upload the reviewed package contents while preserving paths. The docs and
-   guarded scheduler are committed; the 16 files in `automation/` still need to
-   be uploaded and committed.
+2. The docs, guarded scheduler, and all 16 reviewed Python scripts are committed.
+   Before every commit, the files were scanned for personal details, credentials,
+   and media; no matches were found.
 3. In **Settings → Actions → General**, permit the minimum workflow permissions.
    Keep repository contents read-only for the workflow unless a later module
    needs write access. Do not accept workflow changes from untrusted PRs.
