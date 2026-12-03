@@ -100,9 +100,12 @@ link a billing account or add a card. Save tokens only in GitHub Actions Secrets
 | `GEMINI_MODEL`, `META_GRAPH_VERSION` (variables) | Optional model/API version configuration |
 
 The source-video handoff is not a permission secret and cannot be solved by this
-checklist alone. See the deployment README's outstanding blocker. Repository
+checklist alone. Read [SOURCE_HANDOFF.md](SOURCE_HANDOFF.md) for the researched
+result: no compliant, verified source path preserves the PS5-to-YouTube live
+stream and automatically supplies full recordings to the editor. Repository
 creation, account grants, API approvals, and secrets still require actions in
 your personal accounts; this local package does not perform them.
+
 
 
 
