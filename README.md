@@ -10,7 +10,7 @@ Start with [ONE_TIME_SETUP.md](ONE_TIME_SETUP.md) for the single account-setup s
 
 1. Complete Google and Meta setup using personal accounts only, with no billing account or card. Store credentials only in GitHub Actions Secrets.
 2. Create and privately share the dashboard Sheet, then create the private Looker Studio report.
-3. Choose a permitted automated handoff for PS5 stream archives. The YouTube Data API does not provide a source-video download operation, so this system still lacks a way to ingest the channel's raw streams automatically.
+3. Resolve the stream source described in [SOURCE_HANDOFF.md](SOURCE_HANDOFF.md). The current PS5-to-YouTube route has no verified, authorized automated raw-video handoff, so the system still cannot ingest streams automatically.
 4. Wire intake, media processing, review, and publishing through a durable queue. Test with private or draft outputs before enabling public posting.
 
 The current source contains media-analysis and rendering helpers, eSpeak NG voice-over, platform publishing modules, dashboard helpers, and a guarded scheduler. These modules are not yet wired end-to-end. No content is being processed or published in the cloud.
