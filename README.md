@@ -1,14 +1,14 @@
 # PlayStation Mania automation
 
-This repository is the public documentation starter for the personal PlayStation Mania automation project. The public repo exists and contains the operating docs, roadmap, playbook, dependency lists, and credential/media `.gitignore`.
+This is the deployable package for the personal PlayStation Mania automation project. The public GitHub repo contains the operating docs, roadmap, playbook, dependency lists, credential/media `.gitignore`, and a guarded scheduler workflow. The Python automation source in this package has not yet been uploaded there.
 
-The Python automation source and GitHub Actions workflow are not yet present in this repository. No GitHub Secrets, third-party OAuth grants, dashboard, or scheduled run have been configured or verified. Use the complete local package as the source for the remaining files, review it, and upload the matching directory structure before attempting deployment.
+No GitHub Secrets, third-party OAuth grants, dashboard, or scheduled run have been configured or verified. The committed workflow skips before checkout and installation while its required Google setup secrets are missing. Upload the reviewed `automation/` source from this package before attempting deployment.
 
 Start with [ONE_TIME_SETUP.md](ONE_TIME_SETUP.md). See [ROADMAP.md](ROADMAP.md) for growth stages, [PLAYBOOK.md](PLAYBOOK.md) for channel standards, and [LOOKER_STUDIO_SETUP.md](LOOKER_STUDIO_SETUP.md) for the private report setup.
 
 ## What remains before any scheduled run
 
-1. Add the reviewed `automation/` code and `.github/workflows/scheduler.yml` while preserving paths.
+1. Add the reviewed `automation/` code while preserving paths; the guarded workflow is already committed.
 2. Add personal-account credentials only to encrypted GitHub Actions Secrets. The repo is public, so never commit secrets, OAuth files, personal contact details, or media.
 3. Complete the one-time Google and Meta setup steps in [ONE_TIME_SETUP.md](ONE_TIME_SETUP.md), then verify the actual scopes and refresh behavior.
 4. Choose a permitted automated handoff for PS5 stream archives. YouTube Data API does not provide a source-video download operation, and this project must not use a paid service or card to work around that.
