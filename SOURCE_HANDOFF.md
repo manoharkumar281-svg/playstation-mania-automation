@@ -8,11 +8,19 @@ Twitch and starts the broadcast from the console.
 
 ## Why the current source cannot feed the editor automatically
 
-The YouTube Data API can list broadcasts and their metadata, but it does not
-provide a method to retrieve the uploaded video file. YouTube's terms restrict
-automated access and downloading except through routes YouTube authorizes. This
-project therefore will not use a web scraper or an unofficial video downloader
-to fetch YouTube archives.
+The YouTube Data API can list broadcasts and their metadata, but its documented
+video methods do not provide a method to retrieve the uploaded video file.
+YouTube's terms restrict automated access and downloading except through routes
+YouTube authorizes. This project therefore will not use a web scraper or an
+unofficial video downloader to fetch YouTube archives.
+
+## Authorized export options checked
+
+YouTube Studio allows an owner to download an uploaded video manually. Google
+Takeout can place YouTube video exports in Drive, but scheduled Takeout exports
+run every two months for one year; that is too slow for the requested two-hour
+stream processing window. The manual Studio path conflicts with the no-manual-
+download requirement, and Takeout does not provide a near-real-time handoff.
 
 The documented Twitch VOD API returns archive metadata. Twitch documents a
 separate download API for clips, but its VOD documentation does not provide a
@@ -51,5 +59,8 @@ downloader as a workaround.
 - [PlayStation: broadcast gameplay from PS5](https://www.playstation.com/en-ca/support/games/ps5-stream-gameplay-broadcast/)
 - [YouTube Terms of Service](https://www.youtube.com/t/terms)
 - [YouTube Data API reference](https://developers.google.com/youtube/data/reference/rest)
+- [YouTube Help: download videos you uploaded](https://support.google.com/youtube/answer/56100)
+- [Google Takeout: export frequency and destination](https://support.google.com/accounts/answer/3024190)
 - [Twitch Videos API](https://dev.twitch.tv/docs/api/reference/videos)
 - [Twitch Clips API](https://dev.twitch.tv/docs/api/reference/clips)
+
