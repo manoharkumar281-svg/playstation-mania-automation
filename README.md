@@ -2,7 +2,7 @@
 
 The public repository now contains the operating docs, guarded GitHub Actions scheduler, and 16 Python automation scripts. Secret scanning and push protection are enabled. The repository is public, so its source is visible to everyone.
 
-No GitHub Actions secrets, Google or Meta OAuth grants, private dashboard, or successful scheduled run have been configured or verified. The scheduled workflow skips before checkout and dependency installation until the two required Google setup secrets are present.
+No GitHub Actions secrets, Google or Meta OAuth grants, private dashboard, or successful scheduled run have been configured or verified. The scheduled workflow skips before checkout and dependency installation until the Google service account, spreadsheet ID, user OAuth grant, and report recipient are all set as GitHub Secrets.
 
 Start with [ONE_TIME_SETUP.md](ONE_TIME_SETUP.md) for the single account-setup session. See [ROADMAP.md](ROADMAP.md) for project stages, [PLAYBOOK.md](PLAYBOOK.md) for channel standards, and [LOOKER_STUDIO_SETUP.md](LOOKER_STUDIO_SETUP.md) for the private report.
 
