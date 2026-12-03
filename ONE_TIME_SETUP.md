@@ -82,8 +82,10 @@ link a billing account or add a card. Save tokens only in GitHub Actions Secrets
 2. Follow [LOOKER_STUDIO_SETUP.md](LOOKER_STUDIO_SETUP.md) to create a private
    Looker Studio report. Restrict sharing to your personal Google account.
 3. In the Sheet's `Instructions` tab, new rows start with status `NEW`. Only the
-   `AI_DRAFT` target is processed by the current scheduled code. Other targets
-   are acknowledged and remain queued until a handler is implemented.
+   `AI_DRAFT` target is accepted by the current scheduled code. Unsupported
+   targets are marked `BLOCKED` with no action taken. Earlier rows that were
+   incorrectly marked `ACKNOWLEDGED` by a previous scheduler version are also
+   corrected to `BLOCKED` on the next run.
 
 ## F. Secrets checklist
 
@@ -105,7 +107,6 @@ result: no compliant, verified source path preserves the PS5-to-YouTube live
 stream and automatically supplies full recordings to the editor. Repository
 creation, account grants, API approvals, and secrets still require actions in
 your personal accounts; this local package does not perform them.
-
 
 
 
