@@ -6,10 +6,12 @@ link a billing account or add a card. Save tokens only in GitHub Actions Secrets
 
 ## A. Personal GitHub repository
 
-1. Create a public repository in your personal GitHub account. Public visibility
-   is required for the intended standard GitHub-hosted runner free tier; repository
-   source is visible to everyone.
-2. Copy the contents of `playmania-deployable` into its default branch.
+1. The public repository already exists at
+   `manoharkumar281-svg/playstation-mania-automation`. Its source is visible to
+   everyone, and secret scanning plus push protection are enabled.
+2. Upload the reviewed package contents while preserving paths. The docs and
+   guarded scheduler are committed; the 16 files in `automation/` still need to
+   be uploaded and committed.
 3. In **Settings → Actions → General**, permit the minimum workflow permissions.
    Keep repository contents read-only for the workflow unless a later module
    needs write access. Do not accept workflow changes from untrusted PRs.
