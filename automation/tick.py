@@ -27,8 +27,28 @@ def process_inbox(api,sheet_id,now):
     import uuid
     stamp=now.strftime("%Y-%m-%d %H:%M:%S %Z"); updates=[]
     for n,row in enumerate(rows,start=2):
-        if not row_value(row,2) or row_value(row,4).upper() not in ("","NEW"): continue
-        v=[row_value(row,i) for i in range(8)]; v[0]=v[0] or f"PMI-{uuid.uuid4().hex[:12].upper()}"; v[1]=v[1] or stamp; v[4]="ACKNOWLEDGED"; v[5]=stamp; v[6]=""; v[7]="Received; queued for supported handler."
+        instruction=row_value(row,2)
+        target=row_value(row,3).upper()
+        status=row_value(row,4).upper()
+        if status == "ACKNOWLEDGED" and target != "AI_DRAFT":
+            # Repair rows acknowledged by earlier scheduler versions even though
+            # their target had no connected handler.
+            v=[row_value(row,i) for i in range(8)]
+            v[4]="BLOCKED"; v[6]=stamp
+            v[7]="No action taken: this target is not connected to an automated handler."
+            updates.append({"range":f"Instructions!A{n}:H{n}","values":[v]})
+            continue
+        if not instruction or status not in ("","NEW"): continue
+        v=[row_value(row,i) for i in range(8)]
+        v[0]=v[0] or f"PMI-{uuid.uuid4().hex[:12].upper()}"
+        v[1]=v[1] or stamp
+        v[5]=stamp
+        if target == "AI_DRAFT":
+            v[4]="ACKNOWLEDGED"; v[6]=""
+            v[7]="Received; queued for the AI draft handler."
+        else:
+            v[4]="BLOCKED"; v[6]=stamp
+            v[7]="No action taken: this target is not connected to an automated handler."
         updates.append({"range":f"Instructions!A{n}:H{n}","values":[v]})
     if updates: api.spreadsheets().values().batchUpdate(spreadsheetId=sheet_id,body={"valueInputOption":"RAW","data":updates}).execute()
     return len(updates)
@@ -48,8 +68,13 @@ def main():
     if not sheet_id: print("Missing Google Sheet ID secret."); return 1
     try:
         api=sheets_service(); ack=process_inbox(api,sheet_id,now)
-        from gemini_drafts import process_one
-        ai_note=process_one(api,sheet_id)
+        from gemini_drafts import GeminiRequestError, process_one
+        try:
+            ai_note=process_one(api,sheet_id)
+        except GeminiRequestError as exc:
+            # A missing key, exhausted free quota, or transient API failure must
+            # not stop analytics or the daily report. The row remains pending.
+            ai_note=f"AI draft pending ({exc}); other scheduled tasks will continue."
         analytics_note="not due/already synced"
         if should_sync(api,sheet_id,now):
             from youtube_metrics import sync_youtube
