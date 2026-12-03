@@ -7,6 +7,7 @@ from googleapiclient.discovery import build
 SCOPE = "https://www.googleapis.com/auth/spreadsheets"
 TABS = {
     "Dashboard": ["Metric", "Value", "Notes"],
+    "Instructions": ["Instruction ID", "Created At (IST)", "Instruction", "Target", "Status", "Acknowledged At (IST)", "Completed At (IST)", "Result"],
     "Today Schedule": ["Time (IST)", "Platform", "Content", "Status", "Post URL", "Notes"],
     "Agent Status": ["Agent", "Status", "Current Task", "KPI", "Score", "Lesson"],
     "Pipeline": ["Asset ID", "Game", "Source Stream", "Stage", "Clip Score", "Output File", "Post URL", "Updated At (IST)"],
@@ -100,5 +101,16 @@ def main():
     print("Dashboard tabs created/checked. Existing user rows were preserved.")
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:
+        # This repository is public; keep API error bodies and exception details
+        # out of Actions logs, which may contain IDs or account information.
+        from googleapiclient.errors import HttpError
+        if isinstance(exc, HttpError):
+            status = getattr(getattr(exc, "resp", None), "status", "unknown")
+            print(f"Dashboard setup failed (Google API HTTP {status}); response body omitted.")
+        else:
+            print(f"Dashboard setup failed ({type(exc).__name__}); details omitted.")
+        raise SystemExit(1)
 
