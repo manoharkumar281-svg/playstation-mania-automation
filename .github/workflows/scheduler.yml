@@ -29,7 +29,10 @@ jobs:
         id: config
         shell: bash
         run: |
-          if [[ -n "$GOOGLE_SERVICE_ACCOUNT_JSON" && -n "$GOOGLE_SHEET_ID" ]]; then
+          if [[ -n "$GOOGLE_SERVICE_ACCOUNT_JSON" \
+             && -n "$GOOGLE_SHEET_ID" \
+             && -n "$GOOGLE_USER_OAUTH_JSON" \
+             && -n "$CEO_EMAIL" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
