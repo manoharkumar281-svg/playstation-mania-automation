@@ -9,7 +9,7 @@ Start with [ONE_TIME_SETUP.md](ONE_TIME_SETUP.md) for the single account-setup s
 ## Remaining before scheduled processing
 
 1. Complete Google and Meta setup using personal accounts only, with no billing account or card. Store credentials only in GitHub Actions Secrets.
-2. Create and privately share the dashboard Sheet, then create the private Looker Studio report.
+2. Create and privately share the dashboard Sheet, add its ID and service-account key as GitHub Secrets, then run the **Initialize private dashboard tabs** workflow once. Create the private Looker Studio report afterward.
 3. Resolve the stream source described in [SOURCE_HANDOFF.md](SOURCE_HANDOFF.md). The current PS5-to-YouTube route has no verified, authorized automated raw-video handoff, so the system cannot ingest streams automatically.
 4. The only command accepted by the current Sheet queue is `AI_DRAFT`. Media intake, rendering, review, and publishing are not connected to that queue. No content is being processed or published in the cloud.
 
