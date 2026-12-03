@@ -75,13 +75,16 @@ link a billing account or add a card. Save tokens only in GitHub Actions Secrets
 
 ## E. Dashboard and Looker Studio
 
-1. With `GOOGLE_SERVICE_ACCOUNT_JSON` and `GOOGLE_SHEET_ID` available in a
-   trusted local shell, run `python automation/setup_dashboard.py` once. This
-   creates the schedule, agent, pipeline, activity, Playbook, platform metrics,
-   and dashboard tabs while preserving existing rows.
-2. Follow [LOOKER_STUDIO_SETUP.md](LOOKER_STUDIO_SETUP.md) to create a private
+1. Create a blank Google Sheet in your personal Gmail, share it as Editor with
+   the service account from Section B, then store its ID and service account JSON
+   in GitHub Secrets. Do not put the key file in the repository.
+2. In the repository's **Actions** tab, run **Initialize private dashboard tabs**
+   once. It creates the schedule, agent, pipeline, activity, Playbook, platform
+   metrics, and dashboard tabs while preserving existing rows. Logs omit Google
+   API response bodies and account details.
+3. Follow [LOOKER_STUDIO_SETUP.md](LOOKER_STUDIO_SETUP.md) to create a private
    Looker Studio report. Restrict sharing to your personal Google account.
-3. In the Sheet's `Instructions` tab, new rows start with status `NEW`. Only the
+4. In the Sheet's `Instructions` tab, new rows start with status `NEW`. Only the
    `AI_DRAFT` target is accepted by the current scheduled code. Unsupported
    targets are marked `BLOCKED` with no action taken. Earlier rows that were
    incorrectly marked `ACKNOWLEDGED` by a previous scheduler version are also
