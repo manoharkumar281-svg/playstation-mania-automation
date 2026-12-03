@@ -1,0 +1,2 @@
+scenedetect[opencv]>=0.6,<1
+openai-whisper>=20231117
