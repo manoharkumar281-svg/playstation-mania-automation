@@ -1,6 +1,7 @@
 """Scheduler heartbeat, instructions, AI drafts, analytics, and nightly email."""
 from __future__ import annotations
-import os, sys
+import os, sys, re
+from urllib.parse import urlparse
 from datetime import datetime, time
 from zoneinfo import ZoneInfo
 from google.oauth2.service_account import Credentials
@@ -9,6 +10,18 @@ from googleapiclient.errors import HttpError
 TZ=ZoneInfo("Asia/Kolkata"); START=time(11,30); STOP=time(22,0); ANALYTICS_START=time(20,30)
 SHEET_SCOPE="https://www.googleapis.com/auth/spreadsheets"; TAB="Instructions"
 HEADERS=["Instruction ID","Created At (IST)","Instruction","Target","Status","Acknowledged At (IST)","Completed At (IST)","Result"]
+def normalize_spreadsheet_id(value):
+    """Accept a raw Google Sheets ID or a standard Sheets URL."""
+    value=value.strip()
+    if "://" in value:
+        parsed=urlparse(value)
+        if parsed.scheme!="https" or parsed.netloc not in {"docs.google.com","www.docs.google.com"}:
+            raise ValueError("unsupported spreadsheet URL")
+        match=re.fullmatch(r"/spreadsheets/d/([A-Za-z0-9_-]+)(?:/.*)?",parsed.path)
+        if not match: raise ValueError("unsupported spreadsheet URL")
+        value=match.group(1)
+    if not re.fullmatch(r"[A-Za-z0-9_-]+",value): raise ValueError("unsupported spreadsheet ID")
+    return value
 def sheets_service():
     import json
     raw=os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON","")
@@ -61,13 +74,23 @@ def should_sync(api,sheet_id,now):
     vals=api.spreadsheets().values().get(spreadsheetId=sheet_id,range="'YouTube Snapshot'!A2:A2").execute().get("values",[])
     return not(vals and str(vals[0][0])[:10]==now.date().isoformat())
 def main():
+    global CURRENT_STAGE
+    CURRENT_STAGE="validating configuration"
     now=datetime.now(TZ)
     if not START<=now.time()<=STOP:
         print(f"Outside working window ({now:%H:%M %Z}); no account access."); return 0
-    sheet_id=os.environ.get("GOOGLE_SHEET_ID","").strip()
-    if not sheet_id: print("Missing Google Sheet ID secret."); return 1
+    sheet_value=os.environ.get("GOOGLE_SHEET_ID","").strip()
+    if not sheet_value: print("Missing Google Sheet ID secret."); return 1
     try:
+        sheet_id=normalize_spreadsheet_id(sheet_value)
+    except ValueError:
+        print("GOOGLE_SHEET_ID must be a raw Sheet ID or a standard Google Sheets URL; value omitted."); return 1
+    # Downstream modules read this secret themselves; pass the validated ID to them too.
+    os.environ["GOOGLE_SHEET_ID"]=sheet_id
+    try:
+        CURRENT_STAGE="reading instruction queue"
         api=sheets_service(); ack=process_inbox(api,sheet_id,now)
+        CURRENT_STAGE="processing the AI draft queue"
         from gemini_drafts import GeminiRequestError, process_one
         try:
             ai_note=process_one(api,sheet_id)
@@ -75,18 +98,21 @@ def main():
             # A missing key, exhausted free quota, or transient API failure must
             # not stop analytics or the daily report. The row remains pending.
             ai_note=f"AI draft pending ({exc}); other scheduled tasks will continue."
+        CURRENT_STAGE="checking analytics schedule"
         analytics_note="not due/already synced"
         if should_sync(api,sheet_id,now):
+            CURRENT_STAGE="syncing YouTube metrics"
             from youtube_metrics import sync_youtube
             n,start,end=sync_youtube(); analytics_note=f"synced {n} rows ({start} to {end})"
         report_note="not due"
         if time(21,0)<=now.time()<=time(21,59):
+            CURRENT_STAGE="sending the daily report"
             from daily_report import send_if_due
             report_note=send_if_due(now)
     except HttpError as exc:
-        status=getattr(getattr(exc,"resp",None),"status","unknown"); print(f"Scheduled run failed (HTTP {status}); body omitted."); return 1
+        status=getattr(getattr(exc,"resp",None),"status","unknown"); print(f"Scheduled run failed while {CURRENT_STAGE} (HTTP {status}); response body omitted."); return 1
     except Exception as exc:
-        print(f"Scheduled run failed ({type(exc).__name__}); details omitted."); return 1
+        print(f"Scheduled run failed while {CURRENT_STAGE} ({type(exc).__name__}); details omitted."); return 1
     summary=f"## PlayStation Mania scheduler\n- IST time: `{now:%Y-%m-%d %H:%M %Z}`\n- New instructions acknowledged: {ack}\n- AI: {ai_note}\n- YouTube: {analytics_note}\n- Daily email: {report_note}"
     print(summary)
     p=os.environ.get("GITHUB_STEP_SUMMARY")
