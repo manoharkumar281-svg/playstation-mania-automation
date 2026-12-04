@@ -70,7 +70,7 @@ function getDashboardData() {
   return {
     updatedAt: Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy, hh:mm:ss a"),
     agents: agents,
-    tasks: tasks.slice(-250).reverse(),
+    tasks: tasks.reverse(),
     activities: activities.slice(-60).reverse(),
     pipeline: pipeline.slice(-100).reverse(),
     schedule: schedule,
