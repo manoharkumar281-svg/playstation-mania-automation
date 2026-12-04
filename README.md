@@ -6,6 +6,8 @@ The owner reports that the Google Actions secrets are configured and the private
 
 Start with [ONE_TIME_SETUP.md](ONE_TIME_SETUP.md) for the single account-setup session. See [ROADMAP.md](ROADMAP.md) for project stages, [PLAYBOOK.md](PLAYBOOK.md) for channel standards, and [LOOKER_STUDIO_SETUP.md](LOOKER_STUDIO_SETUP.md) for the private report.
 
+For the CEO instruction box and eight-role progress view, see [CEO_DASHBOARD.md](CEO_DASHBOARD.md). The private Google Sheet is the operational dashboard; the Looker Studio report is for analytics, not task assignment.
+
 ## Drive inbox automation
 
 The scheduler now polls a private Google Drive folder, records new videos in the private Sheet, and connects the media scan, Shorts/long-form renderers, and YouTube/Facebook/Instagram publishing modules. It processes at most one source per IST day, schedules YouTube and Facebook for the next day, and publishes Instagram Reels at their due times. The source remains in Drive until every platform confirms its posts are public.
