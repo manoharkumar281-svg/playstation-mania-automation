@@ -5,6 +5,15 @@ on:
     # 06:00–16:30 UTC = 11:30 AM–10:00 PM IST. GitHub may delay/drop runs.
     - cron: '0,30 6-16 * * *'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Dashboard task processing only, or include the Drive media pipeline"
+        required: true
+        type: choice
+        options:
+          - dashboard_only
+          - full
+        default: dashboard_only
 
 permissions:
   contents: read
@@ -54,6 +63,7 @@ jobs:
         run: echo "Scheduler skipped; required repository secrets are not configured."
 
   media-inbox:
+    if: github.event_name == 'schedule' || inputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     concurrency:
