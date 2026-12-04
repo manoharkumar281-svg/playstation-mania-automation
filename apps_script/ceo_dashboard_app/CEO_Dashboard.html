@@ -1,0 +1,114 @@
+<!doctype html>
+<html>
+  <head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <style>
+      :root{--ink:#172033;--muted:#738097;--line:#e7ebf2;--canvas:#f4f6fb;--panel:#fff;--nav:#111827;--navsoft:#202b3c;--accent:#6d5efc;--accentsoft:#eeecff;--green:#16845d;--greenbg:#e7f6ef;--amber:#a86d12;--amberbg:#fff3da;--red:#b54747;--redbg:#ffeded;--shadow:0 8px 26px rgba(21,33,54,.055)}
+      *{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.45 Inter,"Segoe UI",Arial,sans-serif}button,input,select,textarea{font:inherit}
+      .shell{min-height:100vh;display:grid;grid-template-columns:236px minmax(0,1fr)}aside{background:var(--nav);color:#eef1f7;padding:25px 16px;display:flex;flex-direction:column;gap:25px}
+      .brand{display:flex;align-items:center;gap:12px;padding:0 8px 14px;border-bottom:1px solid #2b3545}.brand-mark{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(140deg,#8b7fff,#5b4ee7);font-weight:800}
+      .brand strong{display:block;font-size:13px;letter-spacing:.02em}.brand small{color:#a6b0c1;font-size:11px}.nav-label{color:#7d899c;font-size:10px;font-weight:700;letter-spacing:.14em;padding:0 11px;text-transform:uppercase}
+      nav{display:grid;gap:6px}.nav-button{border:0;background:transparent;color:#adb8c8;border-radius:9px;text-align:left;padding:11px 12px;cursor:pointer;display:flex;gap:11px;align-items:center}
+      .nav-button:hover,.nav-button.active{color:#fff;background:var(--navsoft)}.nav-button.active{box-shadow:inset 3px 0 var(--accent)}.nav-icon{width:18px;text-align:center;font-size:15px}
+      .sidebar-foot{margin-top:auto;padding:13px 11px;border-top:1px solid #2b3545;color:#a6b0c1;font-size:11px}.sidebar-foot b{display:block;color:#d9deea;font-size:12px;margin-bottom:3px}
+      main{min-width:0;padding:27px clamp(18px,3vw,44px) 48px;max-width:1720px;width:100%;margin:0 auto}.topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:25px}
+      .eyebrow{color:var(--accent);font-weight:700;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px}h1{font-size:clamp(23px,2vw,30px);line-height:1.18;margin:0;letter-spacing:-.035em}.subhead{color:var(--muted);margin-top:6px}
+      .top-actions{display:flex;align-items:center;gap:10px}.updated{color:var(--muted);font-size:11px;text-align:right}.button{border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);padding:9px 13px;font-weight:650;cursor:pointer;box-shadow:0 2px 4px #10182808}
+      .button:hover{border-color:#c5c9f7}.button.primary{background:var(--accent);color:white;border-color:var(--accent)}.button.primary:hover{background:#5e50ea}.button:disabled{opacity:.55;cursor:wait}
+      .view{display:none}.view.active{display:block}.section-head{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:25px 0 12px}h2{margin:0;font-size:17px;letter-spacing:-.02em}.section-note{color:var(--muted);font-size:12px;margin-top:3px}
+      .metric-grid{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:12px}.metric{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px 16px;box-shadow:var(--shadow);min-height:100px}
+      .metric-top{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:11px;font-weight:650}.metric-icon{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;background:var(--accentsoft);color:var(--accent)}
+      .metric-value{font-size:26px;font-weight:750;letter-spacing:-.04em;margin-top:7px;overflow-wrap:anywhere}.metric-detail{color:var(--muted);font-size:10px;margin-top:1px}
+      .columns{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,.9fr);gap:15px;align-items:start}.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);overflow:hidden}
+      .panel-head{padding:15px 17px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}.panel-head h2{font-size:14px}.panel-body{padding:14px 16px}
+      .agent-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.agent-card{border:1px solid var(--line);border-radius:11px;padding:12px;min-width:0}
+      .agent-top{display:flex;align-items:center;gap:9px}.avatar{flex:0 0 34px;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--accentsoft);color:var(--accent);font-weight:750;font-size:11px}
+      .agent-name{font-weight:700;font-size:12px;line-height:1.25}.agent-role{color:var(--muted);font-size:10px;margin-top:3px}.agent-task{border-top:1px solid #eff1f5;margin-top:10px;padding-top:8px;color:#4c5870;font-size:11px;min-height:35px;overflow-wrap:anywhere}.agent-kpi{color:var(--muted);font-size:10px;margin-top:6px}
+      .pill{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:20px;font-size:10px;font-weight:700;white-space:nowrap}.pill:before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+      .pill.ready{color:var(--green);background:var(--greenbg)}.pill.working{color:#5447d7;background:var(--accentsoft)}.pill.partial{color:var(--amber);background:var(--amberbg)}.pill.blocked{color:var(--red);background:var(--redbg)}.pill.queued{color:#526278;background:#edf1f6}
+      .health{display:flex;align-items:center;gap:8px;padding:11px 12px;border-radius:10px;background:#f7f8fc;color:#59657a;font-size:11px;margin-top:13px}.health-dot{width:8px;height:8px;border-radius:50%;background:#3cac79;box-shadow:0 0 0 3px #e2f5ec}
+      .task-list{display:grid;gap:9px}.task-item{border:1px solid var(--line);border-radius:10px;padding:11px 12px}.task-item-top{display:flex;justify-content:space-between;gap:10px;align-items:center}.task-id{color:var(--muted);font-size:10px;font-family:ui-monospace,Consolas,monospace}
+      .task-text{font-size:12px;margin-top:7px;font-weight:600;overflow-wrap:anywhere}.task-meta{display:flex;flex-wrap:wrap;gap:7px 14px;margin-top:8px;color:var(--muted);font-size:10px}
+      details{margin-top:8px}summary{color:var(--accent);font-size:11px;cursor:pointer;font-weight:650}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;padding:10px;border-radius:8px;background:#f7f8fc;color:#3d4960;font:11px/1.55 Inter,"Segoe UI",Arial,sans-serif;max-height:240px;overflow:auto}
+      .table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:650px}th,td{padding:10px 13px;border-bottom:1px solid #eef0f5;text-align:left;vertical-align:top;font-size:11px}th{color:var(--muted);font-weight:700;font-size:10px;background:#fbfcfe}td{color:#38445a}
+      .empty{padding:30px 15px;text-align:center;color:var(--muted);font-size:12px}.composer{padding:16px}.form-grid{display:grid;grid-template-columns:minmax(180px,.35fr) minmax(0,1fr);gap:12px;align-items:start}
+      label{display:block;color:#48546b;font-size:11px;font-weight:700;margin-bottom:6px}select,textarea{width:100%;border:1px solid #dce1ea;border-radius:9px;padding:10px 11px;color:var(--ink);background:white;outline:none}
+      textarea{min-height:84px;resize:vertical}select:focus,textarea:focus{border-color:#9289ff;box-shadow:0 0 0 3px #efedff}.form-bottom{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:11px}.fine-print{color:var(--muted);font-size:10px}
+      .toast{position:fixed;right:22px;bottom:22px;max-width:360px;background:#182235;color:white;padding:12px 15px;border-radius:10px;box-shadow:0 8px 28px #17203335;opacity:0;transform:translateY(8px);pointer-events:none;transition:.18s;z-index:5;font-size:12px}.toast.show{opacity:1;transform:translateY(0)}
+      .loading{color:var(--muted);padding:22px;font-size:12px;text-align:center}
+      @media(max-width:1120px){.metric-grid{grid-template-columns:repeat(3,1fr)}.columns{grid-template-columns:1fr}}
+      @media(max-width:760px){.shell{grid-template-columns:62px minmax(0,1fr)}aside{padding:15px 8px;align-items:center}.brand{padding:0 0 13px;border:0}.brand-copy,.nav-label,.nav-text,.sidebar-foot{display:none}nav{width:100%}.nav-button{justify-content:center;padding:11px 4px}main{padding:18px 13px 34px}.topbar{align-items:flex-start}.updated{display:none}.metric-grid{grid-template-columns:repeat(2,1fr);gap:8px}.metric{padding:12px;min-height:90px}.metric-value{font-size:23px}.agent-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.form-bottom{align-items:flex-start;flex-direction:column}}
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <aside>
+        <div class="brand"><div class="brand-mark">PM</div><div class="brand-copy"><strong>PLAYSTATION MANIA</strong><small>CEO COMMAND CENTER</small></div></div>
+        <div class="nav-label">Workspace</div>
+        <nav>
+          <button class="nav-button active" data-view="overview"><span class="nav-icon">◫</span><span class="nav-text">Overview</span></button>
+          <button class="nav-button" data-view="team"><span class="nav-icon">♙</span><span class="nav-text">My team</span></button>
+          <button class="nav-button" data-view="tasks"><span class="nav-icon">☷</span><span class="nav-text">Instructions</span></button>
+          <button class="nav-button" data-view="operations"><span class="nav-icon">◷</span><span class="nav-text">Pipeline & schedule</span></button>
+          <button class="nav-button" data-view="activity"><span class="nav-icon">↗</span><span class="nav-text">Activity log</span></button>
+        </nav>
+        <div class="sidebar-foot"><b>Cloud coordinator</b>Checks instructions every 30 minutes during the work window.</div>
+      </aside>
+      <main>
+        <header class="topbar"><div><div class="eyebrow">PlayStation Mania</div><h1 id="page-title">CEO Command Center</h1><div class="subhead" id="page-subtitle">Your team, task queue, and channel operations at a glance.</div></div><div class="top-actions"><div class="updated">Updated<br><span id="updated-at">Connecting…</span></div><button class="button" id="refresh-button">↻ Refresh</button></div></header>
+
+        <section class="view active" id="view-overview">
+          <div class="metric-grid" id="metrics"><div class="metric"><div class="loading">Loading dashboard…</div></div></div>
+          <div class="section-head"><div><h2>Leadership team</h2><div class="section-note">Director and seven specialist roles</div></div><button class="button" data-goto="team">View team →</button></div>
+          <div class="columns">
+            <div class="panel"><div class="panel-head"><h2>Agent roster</h2><span class="pill ready" id="team-health">Connecting</span></div><div class="panel-body"><div class="agent-grid" id="overview-agents"><div class="loading">Loading team…</div></div><div class="health"><span class="health-dot"></span><span>Progress is read from your private Google Sheet.</span></div></div></div>
+            <div class="panel"><div class="panel-head"><div><h2>Recent instructions</h2><div class="section-note">Latest work submitted to the Director</div></div><button class="button" data-goto="tasks">All tasks →</button></div><div class="panel-body"><div class="task-list" id="overview-tasks"><div class="loading">Loading tasks…</div></div></div></div>
+          </div>
+          <div class="section-head"><div><h2>Channel snapshot</h2><div class="section-note">Values from the private dashboard Sheet</div></div></div>
+          <div class="panel"><div class="panel-body" id="channel-snapshot"><div class="loading">Loading channel metrics…</div></div></div>
+          <div class="section-head"><div><h2>Give the team an instruction</h2><div class="section-note">The scheduler assigns it on its next successful run.</div></div></div>
+          <div class="panel"><div class="composer"><form id="task-form"><div class="form-grid"><div><label for="target">Assign to</label><select id="target"><option value="DIRECTOR">Director (auto-assign)</option><option>Stream Scout</option><option>Shorts Producer</option><option>Long-form Editor</option><option>Creative &amp; Voice Producer</option><option>Content Strategist &amp; SEO Lead</option><option>Publishing &amp; Community Manager</option><option>Analytics &amp; Quality Lead</option></select></div><div><label for="instruction">Instruction</label><textarea id="instruction" maxlength="2000" placeholder="Example: Draft three Shorts hooks from the game details I provide…" required></textarea></div></div><div class="form-bottom"><span class="fine-print">Drafts and plans only. Leave out passwords, tokens, email addresses, phone numbers, and private contact details.</span><button class="button primary" id="submit-button" type="submit">Send instruction</button></div></form></div></div>
+        </section>
+
+        <section class="view" id="view-team"><div class="section-head"><div><h2>Director and specialist team</h2><div class="section-note">Live status, current assignment, and role responsibility</div></div></div><div class="panel"><div class="panel-body"><div class="agent-grid" id="team-agents"><div class="loading">Loading team…</div></div></div></div></section>
+        <section class="view" id="view-tasks"><div class="section-head"><div><h2>CEO instruction queue</h2><div class="section-note">Assignment, status, progress, and result for each request</div></div></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Instruction</th><th>Assigned agent</th><th>Status</th><th>Created</th><th>Progress / result</th></tr></thead><tbody id="task-table"><tr><td colspan="5" class="loading">Loading tasks…</td></tr></tbody></table></div></div></section>
+        <section class="view" id="view-operations"><div class="section-head"><div><h2>Content pipeline</h2><div class="section-note">Source processing and publishing state recorded by automation</div></div></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Asset</th><th>Game</th><th>Source</th><th>Stage</th><th>Score</th><th>Post</th><th>Updated</th></tr></thead><tbody id="pipeline-table"><tr><td colspan="7" class="loading">Loading pipeline…</td></tr></tbody></table></div></div><div class="section-head"><div><h2>Today’s schedule</h2><div class="section-note">Planned publishing and operating windows</div></div></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Time</th><th>Platform</th><th>Content</th><th>Status</th><th>Post</th><th>Notes</th></tr></thead><tbody id="schedule-table"><tr><td colspan="6" class="loading">Loading schedule…</td></tr></tbody></table></div></div></section>
+        <section class="view" id="view-activity"><div class="section-head"><div><h2>Activity log</h2><div class="section-note">Recent events; instruction text is omitted from the log</div></div></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Time</th><th>Module</th><th>Action</th><th>Status</th><th>Reference</th><th>Details</th></tr></thead><tbody id="activity-table"><tr><td colspan="6" class="loading">Loading activity…</td></tr></tbody></table></div></div></section>
+      </main>
+    </div>
+    <div class="toast" id="toast"></div>
+    <script>
+      const titles={overview:["CEO Command Center","Your team, task queue, and channel operations at a glance."],team:["Leadership team","Role status, current assignment, and responsibility."],tasks:["Instructions","Every CEO request, assignment, progress update, and result."],operations:["Pipeline & schedule","Content processing and publishing operations."],activity:["Activity log","Recent operating events recorded by the automation."]};
+      function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+      function tone(v){const s=String(v||"").toUpperCase();if(["WORKING","ACTIVE","RUNNING"].includes(s))return"working";if(["BLOCKED","FAILED","ERROR"].includes(s))return"blocked";if(s==="PARTIAL")return"partial";if(["NEW","ACKNOWLEDGED","IN_PROGRESS","QUEUED","PENDING"].includes(s))return"queued";return"ready";}
+      function pill(v){const s=String(v||"READY");return'<span class="pill '+tone(s)+'">'+esc(s.replace(/_/g," "))+'</span>';}
+      function initials(n){return String(n||"PM").split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();}
+      function renderAgents(id,agents){const el=document.getElementById(id);if(!agents.length){el.innerHTML='<div class="empty">No agent rows yet. Run installDashboard from Apps Script.</div>';return;}el.innerHTML=agents.map((a,i)=>'<article class="agent-card"><div class="agent-top"><div class="avatar">'+esc(initials(a.Agent))+'</div><div style="min-width:0;flex:1"><div class="agent-name">'+esc(a.Agent)+'</div><div class="agent-role">'+(i===0?"Team Director":"Specialist")+'</div></div>'+pill(a.Status)+'</div><div class="agent-task">'+esc(a["Current Task"]||"Waiting for assigned task")+'</div><div class="agent-kpi">'+esc(a.KPI||"")+(a.Score?" · Score: "+esc(a.Score):"")+(a.Lesson?" · Lesson: "+esc(a.Lesson):"")+'</div></article>').join("");}
+      function taskCard(t){const detail=t.Result||t.Progress||"Waiting for scheduler update.";return'<article class="task-item"><div class="task-item-top"><span class="task-id">'+esc(t["Instruction ID"]||"Queued")+'</span>'+pill(t.Status)+'</div><div class="task-text">'+esc(t.Instruction)+'</div><div class="task-meta"><span>Assigned: '+esc(t["Assigned Agent"]||t.Target||"Director")+'</span><span>'+esc(t["Created At (IST)"]||"")+'</span></div><details><summary>'+(t.Result?"Open result":"Progress")+'</summary><pre>'+esc(detail)+'</pre></details></article>';}
+      function tableRows(id,rows,cols,empty){const body=document.getElementById(id);if(!rows.length){body.innerHTML='<tr><td colspan="'+cols.length+'" class="empty">'+esc(empty)+'</td></tr>';return;}body.innerHTML=rows.map(r=>"<tr>"+cols.map(c=>"<td>"+(c.f?c.f(r):esc(r[c.k]||"—"))+"</td>").join("")+"</tr>").join("");}
+      function render(data){
+        document.getElementById("updated-at").textContent=data.updatedAt||"—";const m=data.metrics||{};
+        const cards=[["Team members",m.roleCount||0,"Director + specialists","♙"],["Working now",m.activeCount||0,"Live role status","◉"],["Open tasks",m.openCount||0,"New, queued, or in progress","☷"],["Completed",m.doneCount||0,"Review results in Instructions","✓"],["Blocked",m.blockedCount||0,"Need an updated instruction","!"]];
+        document.getElementById("metrics").innerHTML=cards.map(c=>'<div class="metric"><div class="metric-top"><span>'+esc(c[0])+'</span><span class="metric-icon">'+esc(c[3])+'</span></div><div class="metric-value">'+esc(c[1])+'</div><div class="metric-detail">'+esc(c[2])+'</div></div>').join("");
+        const agents=data.agents||[],tasks=data.tasks||[];renderAgents("overview-agents",agents);renderAgents("team-agents",agents);
+        document.getElementById("team-health").textContent=agents.length+" roles";
+        document.getElementById("overview-tasks").innerHTML=tasks.length?tasks.slice(0,4).map(taskCard).join(""):'<div class="empty">No CEO instructions yet. Add one below.</div>';
+        const ch=m.channel||{},snap=[["Channel",ch.name||"Not connected"],["Subscribers",ch.subscribers||"—"],["Lifetime views",ch.views||"—"],["Public videos",ch.videos||"—"],["Estimated watch hours",ch.watchHours||"—"]];
+        document.getElementById("channel-snapshot").innerHTML='<div class="metric-grid">'+snap.map((x,i)=>'<div class="metric" style="box-shadow:none"><div class="metric-top">'+esc(x[0])+'</div><div class="metric-value" style="font-size:20px">'+esc(x[1])+'</div><div class="metric-detail">'+(i===0?"Snapshot "+esc(ch.captured||""):"YouTube snapshot")+'</div></div>').join("")+'</div>';
+        tableRows("task-table",tasks,[{k:"Instruction",f:r=>'<strong>'+esc(r.Instruction)+'</strong><div class="task-id" style="margin-top:5px">'+esc(r["Instruction ID"])+'</div>'},{k:"Assigned Agent",f:r=>esc(r["Assigned Agent"]||r.Target||"Director")},{k:"Status",f:r=>pill(r.Status)},{k:"Created At (IST)"},{k:"Result",f:r=>'<details><summary>'+(r.Result?"Open result":"Progress")+'</summary><pre>'+esc(r.Result||r.Progress||"Waiting")+'</pre></details>'}],"No CEO instructions yet.");
+        tableRows("pipeline-table",data.pipeline||[],[{k:"Asset ID"},{k:"Game"},{k:"Source Stream"},{k:"Stage"},{k:"Clip Score"},{k:"Post URL",f:r=>r["Post URL"]?'<a href="'+esc(r["Post URL"])+'" target="_blank" rel="noopener">Open post</a>':"—"},{k:"Updated At (IST)"}],"No media assets in the pipeline.");
+        tableRows("schedule-table",data.schedule||[],[{k:"Time (IST)"},{k:"Platform"},{k:"Content"},{k:"Status",f:r=>pill(r.Status)},{k:"Post URL",f:r=>r["Post URL"]?'<a href="'+esc(r["Post URL"])+'" target="_blank" rel="noopener">Open post</a>':"—"},{k:"Notes"}],"No schedule entries found.");
+        tableRows("activity-table",data.activities||[],[{k:"Time (IST)"},{k:"Module"},{k:"Action"},{k:"Status",f:r=>pill(r.Status)},{k:"Reference"},{k:"Details"}],"No activity has been logged yet.");
+      }
+      function toast(message){const el=document.getElementById("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),4200);}
+      function refresh(){const b=document.getElementById("refresh-button");b.disabled=true;b.textContent="↻ Loading…";google.script.run.withSuccessHandler(d=>{render(d);b.disabled=false;b.textContent="↻ Refresh";}).withFailureHandler(e=>{b.disabled=false;b.textContent="↻ Refresh";toast((e&&e.message)||"Could not load the dashboard.");}).getDashboardData();}
+      function changeView(name){document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active",el.id==="view-"+name));document.querySelectorAll(".nav-button").forEach(el=>el.classList.toggle("active",el.dataset.view===name));document.getElementById("page-title").textContent=titles[name][0];document.getElementById("page-subtitle").textContent=titles[name][1];}
+      document.querySelectorAll(".nav-button").forEach(b=>b.addEventListener("click",()=>changeView(b.dataset.view)));document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>changeView(b.dataset.goto)));
+      document.getElementById("refresh-button").addEventListener("click",refresh);
+      document.getElementById("task-form").addEventListener("submit",event=>{event.preventDefault();const b=document.getElementById("submit-button");b.disabled=true;google.script.run.withSuccessHandler(r=>{b.disabled=false;event.target.reset();toast(r.message+" ID: "+r.taskId);refresh();}).withFailureHandler(e=>{b.disabled=false;toast((e&&e.message)||"Task could not be queued.");}).submitTask({target:document.getElementById("target").value,instruction:document.getElementById("instruction").value.trim()});});
+      refresh();
+    </script>
+  </body>
+</html>
+
