@@ -6,7 +6,7 @@ The owner reports that the Google Actions secrets are configured and the private
 
 Start with [ONE_TIME_SETUP.md](ONE_TIME_SETUP.md) for the single account-setup session. See [ROADMAP.md](ROADMAP.md) for project stages, [PLAYBOOK.md](PLAYBOOK.md) for channel standards, and [LOOKER_STUDIO_SETUP.md](LOOKER_STUDIO_SETUP.md) for the private report.
 
-For the CEO instruction box and eight-role progress view, see [CEO_DASHBOARD.md](CEO_DASHBOARD.md). The private Google Sheet is the operational dashboard; the Looker Studio report is for analytics, not task assignment.
+For the CEO instruction box and eight-role progress view, see [CEO_DASHBOARD.md](CEO_DASHBOARD.md). For the installable Windows CEO app, see [CEO_DESKTOP_APP_SETUP.md](CEO_DESKTOP_APP_SETUP.md). The private Google Sheet is the operational dashboard; the Looker Studio report is for analytics, not task assignment.
 
 ## Drive inbox automation
 
