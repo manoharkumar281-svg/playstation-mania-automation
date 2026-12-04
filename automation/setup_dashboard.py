@@ -11,7 +11,7 @@ from googleapiclient.discovery import build
 SCOPE = "https://www.googleapis.com/auth/spreadsheets"
 TABS = {
     "Dashboard": ["Metric", "Value", "Notes"],
-    "Instructions": ["Instruction ID", "Created At (IST)", "Instruction", "Target", "Status", "Acknowledged At (IST)", "Completed At (IST)", "Result"],
+    "Instructions": ["Instruction ID", "Created At (IST)", "Instruction", "Target", "Status", "Acknowledged At (IST)", "Completed At (IST)", "Result", "Assigned Agent", "Progress"],
     "Today Schedule": ["Time (IST)", "Platform", "Content", "Status", "Post URL", "Notes"],
     "Agent Status": ["Agent", "Status", "Current Task", "KPI", "Score", "Lesson"],
     "Pipeline": ["Asset ID", "Game", "Source Stream", "Stage", "Clip Score", "Output File", "Post URL", "Updated At (IST)"],
@@ -21,17 +21,14 @@ TABS = {
     "Facebook Daily": ["Date (IST)", "Page", "Followers", "Reach", "Video views", "Watch time (seconds)", "Shares", "Source / note"],
 }
 AGENTS = [
-    ["Director", "WAITING FOR DEPLOYMENT", "", "subscriber and eligible-hour progress; policy incidents", "", ""],
-    ["Stream Scout", "WAITING FOR SOURCE HANDOFF", "", "streams processed within 2 hours in working window", "", ""],
-    ["Shorts Producer", "WAITING FOR SOURCE HANDOFF", "", "retention; swipe-away; subscribers gained", "", ""],
-    ["Long-form Editor", "WAITING FOR SOURCE HANDOFF", "", "average view duration; eligible watch hours", "", ""],
-    ["Thumbnail & Design Lead", "WAITING FOR ASSETS", "", "CTR; winning thumbnail rate", "", ""],
-    ["Voice-over Artist", "WAITING FOR SOURCE HANDOFF", "", "voiced vs non-voiced retention", "", ""],
-    ["Content Strategist & SEO Lead", "DRAFT-ONLY MODULE", "", "impressions; search traffic; CTR", "", ""],
-    ["Social Media Manager", "WAITING FOR ACCOUNT GRANTS", "", "on-time publishing; followers; reach", "", ""],
-    ["Community Manager", "NOT CONNECTED", "", "reply rate; returning viewers; collaborations", "", ""],
-    ["Analytics Lead", "PARTIAL MODULE", "YouTube API snapshot only", "data coverage and report delivery", "", ""],
-    ["Quality & Compliance Checker", "MANUAL GATE REQUIRED", "", "policy issues; documented checks", "", ""],
+    ["Director", "READY", "Waiting for CEO instructions", "Routes tasks, schedules work, and reports blocked actions", "", ""],
+    ["Stream Scout", "READY", "Drive Inbox intake", "Every finished source is logged and handed to production", "", ""],
+    ["Shorts Producer", "READY", "Shorts production queue", "Three captioned Shorts prepared per source", "", ""],
+    ["Long-form Editor", "READY", "Long-form production queue", "One 8-minute highlights video prepared per source", "", ""],
+    ["Creative & Voice Producer", "PARTIAL", "Concept and narration drafts", "Thumbnail concepts and voice-over scripts; image/voice production modules are limited", "", ""],
+    ["Content Strategist & SEO Lead", "READY", "Titles, descriptions, and strategy drafts", "Reviewable gaming-media drafts; no invented metrics", "", ""],
+    ["Publishing & Community Manager", "PARTIAL", "Approved media publishing queue", "YouTube publishing is connected; Meta is optional; community replies are not automated", "", ""],
+    ["Analytics & Quality Lead", "PARTIAL", "YouTube snapshot and release checks", "YouTube analytics only; quality/compliance reports require review", "", ""],
 ]
 SCHEDULE = [
     ["12:30", "Community", "Reply window", "PENDING", "", ""],
@@ -121,7 +118,7 @@ def main():
         api.spreadsheets().values().update(spreadsheetId=spreadsheet_id, range="'Today Schedule'!A2:F13", valueInputOption="RAW", body={"values": SCHEDULE}).execute()
     agents_existing = api.spreadsheets().values().get(spreadsheetId=spreadsheet_id, range="'Agent Status'!A2:F2").execute().get("values", [])
     if not agents_existing:
-        api.spreadsheets().values().update(spreadsheetId=spreadsheet_id, range="'Agent Status'!A2:F12", valueInputOption="RAW", body={"values": AGENTS}).execute()
+        api.spreadsheets().values().update(spreadsheetId=spreadsheet_id, range="'Agent Status'!A2:F9", valueInputOption="RAW", body={"values": AGENTS}).execute()
 
     CURRENT_STAGE = "applying dashboard formatting"
     fmt = []
