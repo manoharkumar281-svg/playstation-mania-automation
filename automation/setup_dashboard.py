@@ -1,6 +1,10 @@
 """Create the dashboard and operational tabs in the private Google Sheet."""
 from __future__ import annotations
-import json, os
+import json, os, re
+from urllib.parse import urlparse
+
+CURRENT_STAGE = "starting"
+
 from google.oauth2.service_account import Credentials
 from googleapiclient.discovery import build
 
@@ -57,22 +61,50 @@ DASHBOARD = [
 ]
 
 
+def normalize_spreadsheet_id(value: str) -> str:
+    """Accept a raw Sheets ID or its standard docs.google.com link."""
+    value = value.strip()
+    if "://" in value:
+        parsed = urlparse(value)
+        if parsed.scheme != "https" or parsed.netloc not in {"docs.google.com", "www.docs.google.com"}:
+            raise ValueError("unsupported spreadsheet URL")
+        match = re.fullmatch(r"/spreadsheets/d/([A-Za-z0-9_-]+)(?:/.*)?", parsed.path)
+        if not match:
+            raise ValueError("unsupported spreadsheet URL")
+        value = match.group(1)
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+        raise ValueError("unsupported spreadsheet ID")
+    return value
+
+
 def main():
+    global CURRENT_STAGE
+    CURRENT_STAGE = "validating configuration"
     raw = os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "")
-    spreadsheet_id = os.environ.get("GOOGLE_SHEET_ID", "").strip()
-    if not raw or not spreadsheet_id:
+    sheet_value = os.environ.get("GOOGLE_SHEET_ID", "").strip()
+    if not raw.strip() or not sheet_value:
         raise SystemExit("Set GOOGLE_SERVICE_ACCOUNT_JSON and GOOGLE_SHEET_ID in the environment")
+    try:
+        spreadsheet_id = normalize_spreadsheet_id(sheet_value)
+    except ValueError:
+        raise SystemExit("GOOGLE_SHEET_ID must be a raw Sheet ID or a standard Google Sheets link; value omitted")
+    CURRENT_STAGE = "loading service-account credentials"
     creds = Credentials.from_service_account_info(json.loads(raw), scopes=[SCOPE])
+    CURRENT_STAGE = "connecting to the Sheets API"
     api = build("sheets", "v4", credentials=creds, cache_discovery=False)
+    CURRENT_STAGE = "reading spreadsheet metadata"
     book = api.spreadsheets().get(spreadsheetId=spreadsheet_id, fields="sheets.properties").execute()
     properties = book.get("sheets", [])
     existing = {s["properties"]["title"]: s["properties"]["sheetId"] for s in properties}
     add_requests = [{"addSheet": {"properties": {"title": title}}} for title in TABS if title not in existing]
     if add_requests:
+        CURRENT_STAGE = "creating missing tabs"
         api.spreadsheets().batchUpdate(spreadsheetId=spreadsheet_id, body={"requests": add_requests}).execute()
+        CURRENT_STAGE = "rereading spreadsheet metadata"
         book = api.spreadsheets().get(spreadsheetId=spreadsheet_id, fields="sheets.properties").execute()
         existing = {s["properties"]["title"]: s["properties"]["sheetId"] for s in book.get("sheets", [])}
 
+    CURRENT_STAGE = "checking and initializing dashboard tabs"
     for title, headers in TABS.items():
         current = api.spreadsheets().values().get(spreadsheetId=spreadsheet_id, range=f"'{title}'!A1:Z1").execute().get("values", [])
         if not current or not current[0]:
@@ -91,6 +123,7 @@ def main():
     if not agents_existing:
         api.spreadsheets().values().update(spreadsheetId=spreadsheet_id, range="'Agent Status'!A2:F12", valueInputOption="RAW", body={"values": AGENTS}).execute()
 
+    CURRENT_STAGE = "applying dashboard formatting"
     fmt = []
     for title, sheet_id in existing.items():
         if title not in TABS:
@@ -109,7 +142,16 @@ if __name__ == "__main__":
         from googleapiclient.errors import HttpError
         if isinstance(exc, HttpError):
             status = getattr(getattr(exc, "resp", None), "status", "unknown")
-            print(f"Dashboard setup failed (Google API HTTP {status}); response body omitted.")
+            if status == 404:
+                print(
+                    f"Dashboard setup failed (Google API HTTP 404 while {CURRENT_STAGE}). "
+                    "This workflow uses GOOGLE_SERVICE_ACCOUNT_JSON, not GOOGLE_USER_OAUTH_JSON. "
+                    "Check that GOOGLE_SHEET_ID identifies the intended Sheet and that the service-account "
+                    "credential in that secret is the same identity shared with Editor access. "
+                    "IDs, account details, credentials, and the response body were omitted."
+                )
+            else:
+                print(f"Dashboard setup failed (Google API HTTP {status} while {CURRENT_STAGE}); response details omitted.")
         else:
             print(f"Dashboard setup failed ({type(exc).__name__}); details omitted.")
         raise SystemExit(1)
