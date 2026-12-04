@@ -1,66 +1,28 @@
 # Stream-source handoff decision
 
-## Current route
+The channel stays on YouTube. For each finished livestream, the owner downloads
+the recording from **YouTube Studio → Content → Live → Download** and places it
+in the personal Google Drive folder **Playmania Inbox**. This is the chosen,
+YouTube-supported handoff; there is no scraper or unofficial YouTube downloader.
 
-The intended source is a PS5 broadcast directly to YouTube. PlayStation's
-documented PS5 broadcast flow links a streaming account such as YouTube or
-Twitch and starts the broadcast from the console.
+During 11:30 AM–10:00 PM IST, the GitHub Actions scheduler lists the shared
+folder through the Drive API, writes new video IDs to the private `Media Inbox`
+Sheet tab, and processes up to one eligible video per day. Raw media stays in
+the runner's temporary directory. See [DRIVE_INBOX_SETUP.md](DRIVE_INBOX_SETUP.md)
+for the required folder share, secret, Apps Script owner cleanup, and workflow
+setup.
 
-## Why the current source cannot feed the editor automatically
-
-The YouTube Data API can list broadcasts and their metadata, but its documented
-video methods do not provide a method to retrieve the uploaded video file.
-YouTube's terms restrict automated access and downloading except through routes
-YouTube authorizes. This project therefore will not use a web scraper or an
-unofficial video downloader to fetch YouTube archives.
-
-## Authorized export options checked
-
-YouTube Studio allows an owner to download an uploaded video manually. Google
-Takeout can place YouTube video exports in Drive, but scheduled Takeout exports
-run every two months for one year; that is too slow for the requested two-hour
-stream processing window. The manual Studio path conflicts with the no-manual-
-download requirement, and Takeout does not provide a near-real-time handoff.
-
-The documented Twitch VOD API returns archive metadata. Twitch documents a
-separate download API for clips, but its VOD documentation does not provide a
-full archive download operation. Switching the PS5 broadcast to Twitch would
-also move live viewing away from YouTube, so it would not meet the goal of
-building YouTube live watch hours.
-
-## Research result
-
-I found no officially documented, no-card route that satisfies both the
-PS5-without-a-laptop requirement and automated retrieval of full stream
-recordings while keeping the live stream on YouTube. This is a research result
-based on the documented routes above, not a claim that no future service could
-offer one.
-
-The currently documented Twitch alternative can provide downloadable clips,
-which might support some Shorts, but not the full source stream needed for
-long-form edits. Moving the live broadcast to Twitch would also sacrifice
-YouTube live viewing and the corresponding YouTube watch-hour objective. That
-is not a suitable replacement for this project.
-
-## What is needed to resume end-to-end editing
-
-An officially supported, no-card recording destination must provide both:
-
-1. A way for the PS5 broadcast to be recorded without a laptop staying on.
-2. An authorized method for GitHub Actions to retrieve the recording file.
-
-No route matching both conditions has been configured or verified. Until one
-exists, the editing and publishing helpers remain offline and the scheduler
-must not claim that a stream was processed. Do not enable an unofficial
-downloader as a workaround.
+The service account can read and download a video shared with it, but cannot
+permanently delete the owner's My Drive source. A private Apps Script, authorized
+once by the owner, performs that deletion only after the code verifies four
+YouTube uploads are public, two Facebook Reels are published, and four
+Instagram Reels have published media records. If any destination is missing,
+delayed, or unverifiable, the source remains in Drive.
 
 ## Official references
 
-- [PlayStation: broadcast gameplay from PS5](https://www.playstation.com/en-ca/support/games/ps5-stream-gameplay-broadcast/)
-- [YouTube Terms of Service](https://www.youtube.com/t/terms)
-- [YouTube Data API reference](https://developers.google.com/youtube/data/reference/rest)
 - [YouTube Help: download videos you uploaded](https://support.google.com/youtube/answer/56100)
-- [Google Takeout: export frequency and destination](https://support.google.com/accounts/answer/3024190)
-- [Twitch Videos API](https://dev.twitch.tv/docs/api/reference/videos)
-- [Twitch Clips API](https://dev.twitch.tv/docs/api/reference/clips)
+- [Google Drive API: search for files and folders](https://developers.google.com/workspace/drive/api/guides/search-files)
+- [Google Drive API: trash or delete files](https://developers.google.com/workspace/drive/api/guides/delete)
+- [Google Drive API scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
 

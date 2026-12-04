@@ -27,12 +27,13 @@ These long-range rates show the scale implied by the horizons; they are not fore
 
 ## Operating cadence requested in the brief
 
-Target work window: 11:30 AM–10:00 PM IST; no alerts before 11:30 AM. Target publishing slots: 1 PM, 2 PM, 6 PM, 7 PM, 8 PM, and 9:30 PM as specified in the brief. Target report time: 9 PM. Build a one-day buffer only after a reliable source handoff and moderation path exist. The current workflow runs a 30-minute heartbeat and one email attempt in the 9 PM hour; scheduled publishing and the content buffer are not connected. GitHub schedules are best-effort.
+Target work window: 11:30 AM–10:00 PM IST; no alerts before 11:30 AM. The Drive inbox pipeline is now designed for one new source per day. YouTube and Facebook posts are scheduled for the following day; Instagram Reels are published by the scheduled workflow at about 2 PM and 8 PM IST. The daily report remains targeted for 9 PM. GitHub schedules are best-effort, and the full media path still requires the owner's one-time Drive/Meta setup and first successful end-to-end run.
 
 ## Go-live gates
 
 1. Read current eligible YPP progress in YouTube Studio. Current YouTube Data API guidance says public/unlisted uploads within default quota do not require a compliance audit; request one only if YouTube requires it or extra quota is needed.
 2. Verify OAuth grants, free quotas, and app status without adding billing.
-3. Establish the permitted automated stream-file handoff.
-4. Connect processing, quality review, queue, and scheduling; verify the full path with real accounts before enabling public posting.
-5. Start with low volume, inspect the first complete report and scheduled post, then scale within free limits and measured quality.
+3. Complete the selected YouTube Studio download → private Drive inbox handoff and owner-side deletion trigger.
+4. Finish Meta publishing grants and verify the first real media run, scheduled posts, public-status checks, and post-confirmation source deletion.
+5. Start with the one-source daily cap; queue on free-quota limits and adjust quality from measured retention.
+

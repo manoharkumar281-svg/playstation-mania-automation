@@ -37,4 +37,5 @@ No channel-specific performance lessons have been established yet because live a
 
 ## Agent and release discipline
 
-The listed roles in the brief are responsibilities, not currently running autonomous agents. The scheduled code does not yet assign or score all roles. Until the complete queue, media-source handoff, and publishing controls are implemented and verified, production and publishing commands remain operator-invoked components. Never mark a slot done unless the platform returns a confirmed post/video identifier and URL.
+The listed roles are responsibilities, not separate autonomous agents. The Drive-to-editor-to-publisher workflow is implemented but is not account-verified until the owner completes the one-time setup and a real run succeeds. Only submit gameplay and audio you own or are authorized to publish; API success cannot check rights or assess creative quality. Never mark a slot done unless a platform ID is returned and the public-status check succeeds.
+

@@ -6,12 +6,10 @@ link a billing account or add a card. Save tokens only in GitHub Actions Secrets
 
 ## A. Personal GitHub repository
 
-1. The public repository already exists at
-   `manoharkumar281-svg/playstation-mania-automation`. Its source is visible to
-   everyone, and secret scanning plus push protection are enabled.
-2. The docs, guarded scheduler, and all 16 reviewed Python scripts are committed.
-   Before every commit, the files were scanned for personal details, credentials,
-   and media; no matches were found.
+1. The public repository already exists. Its source is visible to everyone,
+   and secret scanning plus push protection are enabled.
+2. The docs, guarded scheduler, and automation scripts are committed. Scan changed
+   files for personal details, credentials, and media before each public commit.
 3. In **Settings → Actions → General**, permit the minimum workflow permissions.
    Keep repository contents read-only for the workflow unless a later module
    needs write access. Do not accept workflow changes from untrusted PRs.
@@ -84,11 +82,12 @@ link a billing account or add a card. Save tokens only in GitHub Actions Secrets
    API response bodies and account details.
 3. Follow [LOOKER_STUDIO_SETUP.md](LOOKER_STUDIO_SETUP.md) to create a private
    Looker Studio report. Restrict sharing to your personal Google account.
-4. In the Sheet's `Instructions` tab, new rows start with status `NEW`. Only the
-   `AI_DRAFT` target is accepted by the current scheduled code. Unsupported
-   targets are marked `BLOCKED` with no action taken. Earlier rows that were
-   incorrectly marked `ACKNOWLEDGED` by a previous scheduler version are also
-   corrected to `BLOCKED` on the next run.
+4. Follow [DRIVE_INBOX_SETUP.md](DRIVE_INBOX_SETUP.md) for the new `Playmania
+   Inbox` folder, the `GOOGLE_DRIVE_INBOX_FOLDER_ID` secret, and the owner-side
+   cleanup trigger. That guide includes the first manual scheduler run.
+5. In the Sheet's `Instructions` tab, new rows start with status `NEW`. Only the
+   `AI_DRAFT` target is accepted by the instruction queue; media processing is
+   tracked separately in `Media Inbox`.
 
 ## F. Secrets checklist
 
@@ -97,6 +96,7 @@ link a billing account or add a card. Save tokens only in GitHub Actions Secrets
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Sheet read/write service identity |
 | `GOOGLE_SHEET_ID` | Private dashboard/instruction workbook |
 | `GOOGLE_USER_OAUTH_JSON` | Combined YouTube read/upload + Gmail send grant |
+| `GOOGLE_DRIVE_INBOX_FOLDER_ID` | Private Drive source folder, read by the service account |
 | `CEO_EMAIL` | Personal Gmail recipient for the daily report |
 | `GEMINI_API_KEY` | Optional free-only text drafting |
 | `META_PAGE_ID`, `META_PAGE_ACCESS_TOKEN` | Facebook Page publishing |
@@ -104,12 +104,11 @@ link a billing account or add a card. Save tokens only in GitHub Actions Secrets
 | `META_IG_TELUGU_USER_ID`, `META_IG_TELUGU_ACCESS_TOKEN` | Telugu Instagram publishing |
 | `GEMINI_MODEL`, `META_GRAPH_VERSION` (variables) | Optional model/API version configuration |
 
-The source-video handoff is not a permission secret and cannot be solved by this
-checklist alone. Read [SOURCE_HANDOFF.md](SOURCE_HANDOFF.md) for the researched
-result: no compliant, verified source path preserves the PS5-to-YouTube live
-stream and automatically supplies full recordings to the editor. Repository
-creation, account grants, API approvals, and secrets still require actions in
-your personal accounts; this local package does not perform them.
+The source handoff is the manual YouTube Studio download you selected. The
+scheduler does not access a live stream; it polls `Playmania Inbox` for videos
+you put there. Apps Script performs owner-authorized permanent deletion only
+after platform status checks confirm all planned posts are public.
+
 
 
 

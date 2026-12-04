@@ -52,3 +52,66 @@ jobs:
       - name: Skip until required secrets are set
         if: steps.config.outputs.ready != 'true'
         run: echo "Scheduler skipped; required repository secrets are not configured."
+
+  media-inbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    concurrency:
+      group: playmania-media-inbox-${{ github.ref }}
+      cancel-in-progress: false
+    env:
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+      GOOGLE_DRIVE_INBOX_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_INBOX_FOLDER_ID }}
+      GOOGLE_USER_OAUTH_JSON: ${{ secrets.GOOGLE_USER_OAUTH_JSON }}
+      META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+      META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
+      META_IG_ENGLISH_USER_ID: ${{ secrets.META_IG_ENGLISH_USER_ID }}
+      META_IG_ENGLISH_ACCESS_TOKEN: ${{ secrets.META_IG_ENGLISH_ACCESS_TOKEN }}
+      META_IG_TELUGU_USER_ID: ${{ secrets.META_IG_TELUGU_USER_ID }}
+      META_IG_TELUGU_ACCESS_TOKEN: ${{ secrets.META_IG_TELUGU_ACCESS_TOKEN }}
+      META_GRAPH_VERSION: ${{ vars.META_GRAPH_VERSION }}
+    steps:
+      - name: Check Drive polling configuration without printing values
+        id: config
+        shell: bash
+        run: |
+          if [[ -n "$GOOGLE_SERVICE_ACCOUNT_JSON" \
+             && -n "$GOOGLE_SHEET_ID" \
+             && -n "$GOOGLE_DRIVE_INBOX_FOLDER_ID" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ready == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.config.outputs.ready == 'true'
+        with:
+          python-version: '3.12'
+      - name: Install Drive and Sheets client libraries
+        if: steps.config.outputs.ready == 'true'
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Poll private Drive inbox and confirm completed posts
+        id: poll
+        if: steps.config.outputs.ready == 'true'
+        run: python automation/media_inbox.py --poll
+      - name: Install free editor tools only if an item can be processed
+        if: (steps.poll.outputs.has_pending == 'true' || steps.poll.outputs.has_social == 'true') && steps.poll.outputs.publish_ready == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg fonts-noto-core
+          python -m pip install --disable-pip-version-check -r requirements-media.txt
+      - name: Render and publish one queued source
+        if: steps.poll.outputs.has_pending == 'true' && steps.poll.outputs.publish_ready == 'true'
+        run: python automation/media_inbox.py --process-one
+      - name: Publish scheduled Instagram Reels from retained sources
+        if: steps.poll.outputs.has_social == 'true' && steps.poll.outputs.publish_ready == 'true'
+        run: python automation/media_inbox.py --publish-social-due
+      - name: Leave media queued until publishing setup is complete
+        if: steps.poll.outputs.has_pending == 'true' && steps.poll.outputs.publish_ready != 'true'
+        run: echo "A source is queued. Complete the one-time publishing setup before media processing starts."
+      - name: Skip Drive polling until its folder and service account are configured
+        if: steps.config.outputs.ready != 'true'
+        run: echo "Drive inbox scheduler skipped; required repository secrets are not configured."
+
