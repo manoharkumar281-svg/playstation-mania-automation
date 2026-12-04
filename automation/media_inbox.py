@@ -1,9 +1,11 @@
 """Poll the private Drive inbox, render one stream, and connect publishers.
 
-Media stays in the runner's temporary directory. A source is only queued for
-permanent deletion after YouTube, Facebook, and both Instagram accounts confirm
-every scheduled or published post. The owner-authorized Apps Script performs
-the final delete because Drive editors cannot trash a My Drive owner's file.
+Media stays in the runner's temporary directory. Full-mode sources are only
+queued for permanent deletion after every YouTube, Facebook, and Instagram post
+is confirmed public. YouTube-only sources need all four YouTube videos confirmed
+public; Facebook and Instagram are recorded as skipped. The owner-authorized
+Apps Script performs the final delete because Drive editors cannot trash a
+My Drive owner's file.
 """
 from __future__ import annotations
 
@@ -29,7 +31,7 @@ SHEET_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
 DRIVE_READ_SCOPE = "https://www.googleapis.com/auth/drive.readonly"
 YT_READ_SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
 TAB = "Media Inbox"
-HEADERS = ["Drive File ID", "File Name", "MIME Type", "Size Bytes", "Status", "First Seen (IST)", "Updated (IST)", "Published IDs JSON", "Error Stage"]
+HEADERS = ["Drive File ID", "File Name", "MIME Type", "Size Bytes", "Status", "First Seen (IST)", "Updated (IST)", "Published IDs JSON", "Error Stage", "Facebook Status", "Instagram Status"]
 START_HOUR = (11, 30)
 STOP_HOUR = (22, 0)
 META_KEYS = [
@@ -45,9 +47,13 @@ def inside_working_hours(now: datetime | None = None) -> bool:
     return START_HOUR[0] * 60 + START_HOUR[1] <= minute <= STOP_HOUR[0] * 60 + STOP_HOUR[1]
 
 
-def required_env_ready() -> bool:
-    names = ["GOOGLE_SERVICE_ACCOUNT_JSON", "GOOGLE_SHEET_ID", "GOOGLE_DRIVE_INBOX_FOLDER_ID", "GOOGLE_USER_OAUTH_JSON", *META_KEYS]
+def youtube_env_ready() -> bool:
+    names = ["GOOGLE_SERVICE_ACCOUNT_JSON", "GOOGLE_SHEET_ID", "GOOGLE_DRIVE_INBOX_FOLDER_ID", "GOOGLE_USER_OAUTH_JSON"]
     return all(os.environ.get(name, "").strip() for name in names)
+
+
+def meta_ready() -> bool:
+    return all(os.environ.get(name, "").strip() for name in META_KEYS)
 
 
 def service_account():
@@ -87,23 +93,43 @@ def ensure_tab(api) -> None:
     titles = {s.get("properties", {}).get("title", "") for s in book.get("sheets", [])}
     if TAB not in titles:
         api.spreadsheets().batchUpdate(spreadsheetId=spreadsheet, body={"requests": [{"addSheet": {"properties": {"title": TAB}}}]}).execute()
-    current = api.spreadsheets().values().get(spreadsheetId=spreadsheet, range=f"'{TAB}'!A1:I1").execute().get("values", [])
+    current = api.spreadsheets().values().get(spreadsheetId=spreadsheet, range=f"'{TAB}'!A1:K1").execute().get("values", [])
     if not current or not current[0]:
-        api.spreadsheets().values().update(spreadsheetId=spreadsheet, range=f"'{TAB}'!A1:I1", valueInputOption="RAW", body={"values": [HEADERS]}).execute()
-    elif current[0][:len(HEADERS)] != HEADERS:
+        api.spreadsheets().values().update(spreadsheetId=spreadsheet, range=f"'{TAB}'!A1:K1", valueInputOption="RAW", body={"values": [HEADERS]}).execute()
+        return
+    header = current[0]
+    if header[:9] != HEADERS[:9]:
         raise RuntimeError("Media Inbox tab schema mismatch")
+    extras = header[9:11]
+    if any(value and value not in HEADERS[9:] for value in extras):
+        raise RuntimeError("Media Inbox tab schema mismatch")
+    if header[:len(HEADERS)] != HEADERS:
+        api.spreadsheets().values().update(spreadsheetId=spreadsheet, range=f"'{TAB}'!J1:K1", valueInputOption="RAW", body={"values": [HEADERS[9:]]}).execute()
 
 
 def get_rows(api) -> list[list[str]]:
-    return api.spreadsheets().values().get(spreadsheetId=sheet_id(), range=f"'{TAB}'!A2:I", valueRenderOption="FORMATTED_VALUE").execute().get("values", [])
+    return api.spreadsheets().values().get(spreadsheetId=sheet_id(), range=f"'{TAB}'!A2:K", valueRenderOption="FORMATTED_VALUE").execute().get("values", [])
 
 
 def row_text(row: list[str], index: int) -> str:
     return str(row[index]).strip() if len(row) > index and row[index] is not None else ""
 
 
+def row_can_start(row: list[str]) -> bool:
+    try:
+        state = json.loads(row_text(row, 7) or "{}")
+    except json.JSONDecodeError:
+        state = {}
+    if not isinstance(state, dict):
+        state = {}
+    mode = state.get("publishing_mode")
+    if mode == "full" or (mode not in {"youtube_only", "full"} and (state.get("facebook") or state.get("instagram_jobs"))):
+        return meta_ready()
+    return True
+
+
 def write_row(api, number: int, row: list[str]) -> None:
-    api.spreadsheets().values().update(spreadsheetId=sheet_id(), range=f"'{TAB}'!A{number}:I{number}", valueInputOption="RAW", body={"values": [row[:9]]}).execute()
+    api.spreadsheets().values().update(spreadsheetId=sheet_id(), range=f"'{TAB}'!A{number}:K{number}", valueInputOption="RAW", body={"values": [row[:11]]}).execute()
 
 
 def list_videos(drive):
@@ -130,8 +156,8 @@ def list_videos(drive):
 
 
 def append_row(api, item: dict, now: datetime) -> None:
-    row = [item["id"], item.get("name", "video"), item.get("mimeType", "video/*"), str(item.get("size", "")), "QUEUED", now.strftime("%Y-%m-%d %H:%M:%S %Z"), now.strftime("%Y-%m-%d %H:%M:%S %Z"), "{}", ""]
-    api.spreadsheets().values().append(spreadsheetId=sheet_id(), range=f"'{TAB}'!A:I", valueInputOption="RAW", insertDataOption="INSERT_ROWS", body={"values": [row]}).execute()
+    row = [item["id"], item.get("name", "video"), item.get("mimeType", "video/*"), str(item.get("size", "")), "QUEUED", now.strftime("%Y-%m-%d %H:%M:%S %Z"), now.strftime("%Y-%m-%d %H:%M:%S %Z"), "{}", "", "", ""]
+    api.spreadsheets().values().append(spreadsheetId=sheet_id(), range=f"'{TAB}'!A:K", valueInputOption="RAW", insertDataOption="INSERT_ROWS", body={"values": [row]}).execute()
 
 
 def publisher_credentials():
@@ -148,19 +174,31 @@ def publisher_credentials():
 
 def media_is_public(item: dict) -> bool:
     """Return false on any unverifiable state; deletion must fail closed."""
+    mode = str(item.get("publishing_mode", "full"))
+    videos = item.get("youtube", [])
+    if mode not in {"full", "youtube_only"} or len(videos) != 4:
+        return False
     try:
         youtube = build("youtube", "v3", credentials=publisher_credentials(), cache_discovery=False)
-        for video in item.get("youtube", []):
+        for video in videos:
+            if not video.get("id"):
+                return False
             response = youtube.videos().list(part="status", id=video["id"]).execute()
             entries = response.get("items", [])
             if not entries or entries[0].get("status", {}).get("privacyStatus") != "public":
                 return False
     except Exception:
         return False
+    if mode == "youtube_only":
+        return True
     try:
         version = os.environ.get("META_GRAPH_VERSION", "v27.0")
         base = f"https://graph.facebook.com/{version}"
-        for video in item.get("facebook", []):
+        facebook = item.get("facebook", [])
+        instagram_jobs = item.get("instagram_jobs", [])
+        if len(facebook) != 2 or len(instagram_jobs) != 2:
+            return False
+        for video in facebook:
             token = os.environ["META_PAGE_ACCESS_TOKEN"]
             published = False
             if video.get("post_id"):
@@ -171,7 +209,6 @@ def media_is_public(item: dict) -> bool:
                 published = response.ok and response.json().get("video_state") == "PUBLISHED"
             if not published:
                 return False
-        instagram_jobs = item.get("instagram_jobs", [])
         for job in instagram_jobs:
             for account in ("english", "telugu"):
                 media_id = job.get("ids", {}).get(account, "")
@@ -184,8 +221,7 @@ def media_is_public(item: dict) -> bool:
                     return False
     except Exception:
         return False
-    return bool(item.get("youtube")) and len(item.get("youtube", [])) == 4 and len(item.get("facebook", [])) == 2 and len(item.get("instagram_jobs", [])) == 2
-
+    return True
 
 def reconcile(api, rows: list[list[str]]) -> int:
     changed = 0
@@ -197,9 +233,16 @@ def reconcile(api, rows: list[list[str]]) -> int:
         except json.JSONDecodeError:
             continue
         if media_is_public(ids):
-            updated = [row_text(row, i) for i in range(9)]
+            updated = [row_text(row, i) for i in range(11)]
             updated[4] = "DELETE_REQUESTED"
             updated[6] = datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S %Z")
+            if ids.get("publishing_mode", "full") == "youtube_only":
+                ids["facebook_status"] = updated[9] = "SKIPPED"
+                ids["instagram_status"] = updated[10] = "SKIPPED"
+            else:
+                ids["facebook_status"] = updated[9] = "PUBLISHED"
+                ids["instagram_status"] = updated[10] = "PUBLISHED"
+            updated[7] = json.dumps(ids, separators=(",", ":"))
             write_row(api, number, updated)
             changed += 1
     return changed
@@ -216,7 +259,7 @@ def poll() -> tuple[int, int, int]:
     today = now.strftime("%Y-%m-%d")
     for number, row in enumerate(rows, start=2):
         if row_text(row, 4) == "PROCESSING" and row_text(row, 6)[:10] < today:
-            recovered = [row_text(row, i) for i in range(9)]
+            recovered = [row_text(row, i) for i in range(11)]
             recovered[4] = "RETRY_QUEUED"
             recovered[8] = "INTERRUPTED_RUN"
             write_row(api, number, recovered)
@@ -248,6 +291,8 @@ def poll() -> tuple[int, int, int]:
             continue
         try:
             details = json.loads(row_text(row, 7) or "{}")
+            if not meta_ready() or details.get("publishing_mode", "full") == "youtube_only":
+                continue
             for job in details.get("instagram_jobs", []):
                 due = datetime.fromisoformat(job.get("publish_at", "")).astimezone(TZ)
                 if due <= now and any(
@@ -262,7 +307,8 @@ def poll() -> tuple[int, int, int]:
     if out:
         with open(out, "a", encoding="utf-8") as stream:
             stream.write(f"has_pending={'true' if pending and not already_processed_today else 'false'}\n")
-            stream.write(f"publish_ready={'true' if required_env_ready() else 'false'}\n")
+            stream.write(f"youtube_ready={'true' if youtube_env_ready() else 'false'}\n")
+            stream.write(f"meta_ready={'true' if meta_ready() else 'false'}\n")
             stream.write(f"has_social={'true' if has_social else 'false'}\n")
     return added, pending, deleted_queued
 
@@ -367,8 +413,8 @@ def process_one() -> str:
     now = datetime.now(TZ)
     if not inside_working_hours(now):
         return "outside working hours"
-    if not required_env_ready():
-        return "queued; add the Drive, YouTube, Facebook, and Instagram settings before processing"
+    if not youtube_env_ready():
+        return "queued; add the Drive and YouTube settings before processing"
     api = sheets_service()
     drive = drive_service()
     ensure_tab(api)
@@ -376,9 +422,9 @@ def process_one() -> str:
     today = now.strftime("%Y-%m-%d")
     if any(row_text(row, 4) in {"PROCESSING", "POSTED_WAITING_FOR_CONFIRMATION", "DELETE_REQUESTED", "SOURCE_DELETED", "RETRY_REVIEW_REQUIRED"} and row_text(row, 6).startswith(today) for row in rows):
         return "daily processing limit reached; remaining videos stay queued"
-    entry = next(((n, row) for n, row in enumerate(rows, start=2) if row_text(row, 4) == "RETRY_QUEUED" and row_text(row, 6)[:10] < today), None)
+    entry = next(((n, row) for n, row in enumerate(rows, start=2) if row_text(row, 4) == "RETRY_QUEUED" and row_text(row, 6)[:10] < today and row_can_start(row)), None)
     if entry is None:
-        entry = next(((n, row) for n, row in enumerate(rows, start=2) if row_text(row, 4) == "QUEUED"), None)
+        entry = next(((n, row) for n, row in enumerate(rows, start=2) if row_text(row, 4) == "QUEUED" and row_can_start(row)), None)
     if not entry:
         return "no queued videos"
     row_number, row = entry
@@ -390,24 +436,39 @@ def process_one() -> str:
     except ValueError:
         source_size = 0
     if source_size > 4 * 1024**3:
-        held = [row_text(row, i) for i in range(9)]
+        held = [row_text(row, i) for i in range(11)]
         held[4] = "HELD_SOURCE_TOO_LARGE"
         held[6] = now.strftime("%Y-%m-%d %H:%M:%S %Z")
         held[8] = "SOURCE_OVER_4_GIB"
         write_row(api, row_number, held)
         return "source exceeds the free runner's 4 GiB download limit; split it into smaller files"
-    record = [row_text(row, i) for i in range(9)]
+    record = [row_text(row, i) for i in range(11)]
     try:
         previous_ids = json.loads(record[7] or "{}")
     except json.JSONDecodeError:
         previous_ids = {}
+    if not isinstance(previous_ids, dict):
+        previous_ids = {}
+    prior_social_work = bool(previous_ids.get("facebook") or previous_ids.get("instagram_jobs"))
+    publishing_mode = previous_ids.get("publishing_mode")
+    if publishing_mode not in {"full", "youtube_only"}:
+        publishing_mode = "full" if meta_ready() or prior_social_work else "youtube_only"
+    if publishing_mode == "full" and not meta_ready():
+        return "queued; this item is in full-platform mode and is waiting for all six Meta secrets"
     attempts = int(previous_ids.get("attempts", 0)) + 1
+    facebook_status = "SKIPPED" if publishing_mode == "youtube_only" else previous_ids.get("facebook_status", "PENDING")
+    instagram_status = "SKIPPED" if publishing_mode == "youtube_only" else previous_ids.get("instagram_status", "PENDING")
     published_ids = {
         "youtube": previous_ids.get("youtube", []),
         "facebook": previous_ids.get("facebook", []),
         "instagram_jobs": previous_ids.get("instagram_jobs", []),
         "attempts": attempts,
+        "publishing_mode": publishing_mode,
+        "facebook_status": facebook_status,
+        "instagram_status": instagram_status,
     }
+    record[9] = facebook_status
+    record[10] = instagram_status
     record[4] = "PROCESSING"
     record[6] = now.strftime("%Y-%m-%d %H:%M:%S %Z")
     record[8] = ""
@@ -446,16 +507,17 @@ def process_one() -> str:
                     raise RuntimeError("editor did not produce all expected media")
             public_title = "PlayStation Gameplay Highlights | PlayStation Mania"
             manifest = {
+                "publishing_mode": publishing_mode,
                 "videos": [
                     {"file": str(short_files[0]), "title": f"{public_title} #1", "description": "A PlayStation Mania gameplay highlight. Subscribe for more original gaming content.", "tags": ["PlayStation", "gaming", "gameplay", "shorts"], "language": "en", "publish_at": plans["short1"]},
                     {"file": str(long_path), "title": f"{public_title} | Full Highlights", "description": "Eight minutes of original PlayStation gameplay highlights from PlayStation Mania.", "tags": ["PlayStation", "gaming", "gameplay", "highlights"], "language": "en", "publish_at": plans["long"]},
                     {"file": str(short_files[1]), "title": f"{public_title} #2", "description": "A PlayStation Mania gameplay highlight. Subscribe for more original gaming content.", "tags": ["PlayStation", "gaming", "gameplay", "shorts"], "language": "en", "publish_at": plans["short2"]},
                     {"file": str(short_files[2]), "title": f"{public_title} #3", "description": "A PlayStation Mania gameplay highlight. Subscribe for more original gaming content.", "tags": ["PlayStation", "gaming", "gameplay", "shorts"], "language": "en", "publish_at": plans["short3"]},
                 ],
-                "facebook_reels": [
+                "facebook_reels": ([
                     {"file": str(short_files[0]), "title": f"{public_title} #1", "description": "Original PlayStation gameplay from PlayStation Mania.", "publish_at": plans["facebook1"]},
                     {"file": str(short_files[1]), "title": f"{public_title} #2", "description": "Original PlayStation gameplay from PlayStation Mania.", "publish_at": plans["facebook2"]},
-                ],
+                ] if publishing_mode == "full" else []),
                 "instagram_reels": [],
             }
             for index, item in enumerate(published_ids.get("youtube", [])):
@@ -471,43 +533,80 @@ def process_one() -> str:
             for index in range(len(published_ids["youtube"]), 4):
                 run_module(["automation/youtube_publish.py", "--manifest", str(manifest_path), "--index", str(index)])
                 published_ids = manifest_ids(manifest_path)
-                published_ids["attempts"] = attempts
-                published_ids["instagram_jobs"] = saved_instagram_jobs
+                published_ids.update({
+                    "attempts": attempts,
+                    "instagram_jobs": saved_instagram_jobs,
+                    "publishing_mode": publishing_mode,
+                    "facebook_status": facebook_status,
+                    "instagram_status": instagram_status,
+                })
                 record[7] = json.dumps(published_ids, separators=(",", ":"))
+                record[9] = facebook_status
+                record[10] = instagram_status
                 write_row(api, row_number, record)
-            for index in range(len(published_ids["facebook"]), 2):
-                run_module(["automation/facebook_reel_publish.py", "--manifest", str(manifest_path), "--index", str(index)])
+            if publishing_mode == "full":
+                for index in range(len(published_ids["facebook"]), 2):
+                    run_module(["automation/facebook_reel_publish.py", "--manifest", str(manifest_path), "--index", str(index)])
+                    published_ids = manifest_ids(manifest_path)
+                    facebook_status = "SCHEDULED" if len(published_ids["facebook"]) >= 2 else "PARTIAL"
+                    published_ids.update({
+                        "attempts": attempts,
+                        "instagram_jobs": saved_instagram_jobs,
+                        "publishing_mode": publishing_mode,
+                        "facebook_status": facebook_status,
+                        "instagram_status": instagram_status,
+                    })
+                    record[7] = json.dumps(published_ids, separators=(",", ":"))
+                    record[9] = facebook_status
+                    record[10] = instagram_status
+                    write_row(api, row_number, record)
                 published_ids = manifest_ids(manifest_path)
-                published_ids["attempts"] = attempts
-                published_ids["instagram_jobs"] = saved_instagram_jobs
-                record[7] = json.dumps(published_ids, separators=(",", ":"))
-                write_row(api, row_number, record)
-            published_ids = manifest_ids(manifest_path)
-            published_ids["attempts"] = attempts
-            published_ids["instagram_jobs"] = saved_instagram_jobs
-            if not published_ids.get("instagram_jobs"):
-                published_ids["instagram_jobs"] = [
-                {
-                    "clip": index,
-                    "start_seconds": short_clips[index]["start_seconds"],
-                    "end_seconds": short_clips[index]["end_seconds"],
-                    "publish_at": plans[f"instagram{index+1}"],
-                    "captions": [
-                        segment for segment in transcript
-                        if float(segment.get("start_seconds", 0)) < short_clips[index]["end_seconds"]
-                        and float(segment.get("end_seconds", 0)) > short_clips[index]["start_seconds"]
-                    ],
-                    "ids": {},
-                }
-                for index in range(2)
-                ]
+                published_ids.update({
+                    "attempts": attempts,
+                    "publishing_mode": publishing_mode,
+                    "facebook_status": "SCHEDULED",
+                    "instagram_status": "SCHEDULED",
+                    "instagram_jobs": saved_instagram_jobs,
+                })
+                if not published_ids.get("instagram_jobs"):
+                    published_ids["instagram_jobs"] = [
+                        {
+                            "clip": index,
+                            "start_seconds": short_clips[index]["start_seconds"],
+                            "end_seconds": short_clips[index]["end_seconds"],
+                            "publish_at": plans[f"instagram{index+1}"],
+                            "captions": [
+                                segment for segment in transcript
+                                if float(segment.get("start_seconds", 0)) < short_clips[index]["end_seconds"]
+                                and float(segment.get("end_seconds", 0)) > short_clips[index]["start_seconds"]
+                            ],
+                            "ids": {},
+                        }
+                        for index in range(2)
+                    ]
+                facebook_status = "SCHEDULED"
+                instagram_status = "SCHEDULED"
+            else:
+                published_ids = manifest_ids(manifest_path)
+                published_ids.update({
+                    "attempts": attempts,
+                    "publishing_mode": publishing_mode,
+                    "facebook_status": "SKIPPED",
+                    "instagram_status": "SKIPPED",
+                    "facebook": [],
+                    "instagram_jobs": [],
+                })
+                facebook_status = "SKIPPED"
+                instagram_status = "SKIPPED"
+            record[9] = facebook_status
+            record[10] = instagram_status
             record[7] = json.dumps(published_ids, separators=(",", ":"))
             write_row(api, row_number, record)
         record[4] = "POSTED_WAITING_FOR_CONFIRMATION"
         record[6] = datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S %Z")
         record[7] = json.dumps(published_ids, separators=(",", ":"))
         write_row(api, row_number, record)
-        return "rendered; scheduled 4 YouTube videos and 2 Facebook Reels; queued 4 Instagram Reels for tomorrow; source retained until all public posts are confirmed"
+        return ("rendered; scheduled 4 YouTube videos; Facebook and Instagram marked SKIPPED; source retained until all 4 YouTube videos are confirmed public" if publishing_mode == "youtube_only" else "rendered; scheduled 4 YouTube videos and 2 Facebook Reels; queued 4 Instagram Reels for tomorrow; source retained until all public posts are confirmed")
     except Exception as exc:
         record[4] = "RETRY_QUEUED" if attempts < 3 else "RETRY_REVIEW_REQUIRED"
         record[6] = datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S %Z")
@@ -522,8 +621,8 @@ def publish_social_due() -> str:
     now = datetime.now(TZ)
     if not inside_working_hours(now):
         return "outside working hours"
-    if not required_env_ready():
-        return "scheduled Instagram posts are waiting for publishing credentials"
+    if not meta_ready():
+        return "scheduled Instagram posts are waiting for all six Meta secrets"
     api = sheets_service()
     drive = drive_service()
     ensure_tab(api)
@@ -533,6 +632,8 @@ def publish_social_due() -> str:
             continue
         try:
             details = json.loads(row_text(row, 7) or "{}")
+            if details.get("publishing_mode", "full") == "youtube_only":
+                continue
             due_jobs = []
             for job in details.get("instagram_jobs", []):
                 due = datetime.fromisoformat(job["publish_at"]).astimezone(TZ)
@@ -557,7 +658,7 @@ def publish_social_due() -> str:
                         if attempted.get(account) == attempt_date:
                             continue
                         attempted[account] = attempt_date
-                        before_upload = [row_text(row, i) for i in range(9)]
+                        before_upload = [row_text(row, i) for i in range(11)]
                         before_upload[7] = json.dumps(details, separators=(",", ":"), ensure_ascii=False)
                         before_upload[6] = datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S %Z")
                         write_row(api, row_number, before_upload)
@@ -576,8 +677,14 @@ def publish_social_due() -> str:
                         if not media_id:
                             raise RuntimeError("Instagram did not return a published media reference")
                         job.setdefault("ids", {})[account] = media_id
-                        updated = [row_text(row, i) for i in range(9)]
+                        updated = [row_text(row, i) for i in range(11)]
                         updated[6] = datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S %Z")
+                        all_instagram_published = all(
+                            all(job.get("ids", {}).get(account) for account in ("english", "telugu"))
+                            for job in details.get("instagram_jobs", [])
+                        )
+                        details["instagram_status"] = "PUBLISHED" if all_instagram_published else "SCHEDULED"
+                        updated[10] = details["instagram_status"]
                         updated[7] = json.dumps(details, separators=(",", ":"), ensure_ascii=False)
                         write_row(api, row_number, updated)
                         count += 1
