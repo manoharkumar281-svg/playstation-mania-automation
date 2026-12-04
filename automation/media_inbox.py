@@ -418,14 +418,18 @@ def process_one() -> str:
             work = Path(temp_name)
             source = work / "source.mp4"
             download_file(drive, file_id, source)
+            duration = probe_duration(source)
+            if duration < 8 * 60 or duration > 5 * 60 * 60:
+                record[4] = "HELD_SOURCE_OUTSIDE_DURATION_LIMIT"
+                record[6] = datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S %Z")
+                record[8] = "SOURCE_DURATION_LIMIT"
+                write_row(api, row_number, record)
+                return "source duration is outside the 8-minute to 5-hour processing range; split or replace it"
             analysis = work / "analysis"
             run_module(["automation/media_scan.py", "--input", str(source), "--output-dir", str(analysis), "--model", "tiny", "--max-hours", "5"])
             import json as _json
             scenes = _json.loads((analysis / "scenes.json").read_text(encoding="utf-8"))
             transcript = _json.loads((analysis / "transcript.json").read_text(encoding="utf-8"))
-            duration = probe_duration(source)
-            if duration < 8 * 60:
-                raise RuntimeError("source is shorter than the eight-minute long-form minimum")
             short_clips = choose_shorts(duration, transcript, scenes)
             short_manifest = work / "shorts.json"
             short_manifest.write_text(_json.dumps({"clips": short_clips}, indent=2), encoding="utf-8")

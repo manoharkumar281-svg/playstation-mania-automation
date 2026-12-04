@@ -102,12 +102,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes ffmpeg fonts-noto-core
           python -m pip install --disable-pip-version-check -r requirements-media.txt
-      - name: Render and publish one queued source
-        if: steps.poll.outputs.has_pending == 'true' && steps.poll.outputs.publish_ready == 'true'
-        run: python automation/media_inbox.py --process-one
       - name: Publish scheduled Instagram Reels from retained sources
         if: steps.poll.outputs.has_social == 'true' && steps.poll.outputs.publish_ready == 'true'
         run: python automation/media_inbox.py --publish-social-due
+      - name: Render and publish one queued source
+        if: steps.poll.outputs.has_pending == 'true' && steps.poll.outputs.publish_ready == 'true'
+        run: python automation/media_inbox.py --process-one
       - name: Leave media queued until publishing setup is complete
         if: steps.poll.outputs.has_pending == 'true' && steps.poll.outputs.publish_ready != 'true'
         run: echo "A source is queued. Complete the one-time publishing setup before media processing starts."
