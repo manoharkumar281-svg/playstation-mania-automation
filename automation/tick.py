@@ -9,7 +9,7 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 TZ=ZoneInfo("Asia/Kolkata"); START=time(11,30); STOP=time(22,0); ANALYTICS_START=time(20,30)
 SHEET_SCOPE="https://www.googleapis.com/auth/spreadsheets"; TAB="Instructions"
-HEADERS=["Instruction ID","Created At (IST)","Instruction","Target","Status","Acknowledged At (IST)","Completed At (IST)","Result"]
+HEADERS=["Instruction ID","Created At (IST)","Instruction","Target","Status","Acknowledged At (IST)","Completed At (IST)","Result","Assigned Agent","Progress"]
 def normalize_spreadsheet_id(value):
     """Accept a raw Google Sheets ID or a standard Sheets URL."""
     value=value.strip()
@@ -32,38 +32,58 @@ def row_value(row,index): return str(row[index]).strip() if len(row)>index and r
 def process_inbox(api,sheet_id,now):
     book=api.spreadsheets().get(spreadsheetId=sheet_id,fields="sheets.properties.title").execute()
     names={x.get("properties",{}).get("title","") for x in book.get("sheets",[])}
-    if TAB not in names: api.spreadsheets().batchUpdate(spreadsheetId=sheet_id,body={"requests":[{"addSheet":{"properties":{"title":TAB}}}]}).execute()
-    head=api.spreadsheets().values().get(spreadsheetId=sheet_id,range="Instructions!A1:H1").execute().get("values",[])
-    if not head or not head[0]: api.spreadsheets().values().update(spreadsheetId=sheet_id,range="Instructions!A1:H1",valueInputOption="RAW",body={"values":[HEADERS]}).execute()
-    elif head[0][:8]!=HEADERS: raise RuntimeError("Instructions tab schema mismatch")
-    rows=api.spreadsheets().values().get(spreadsheetId=sheet_id,range="Instructions!A2:H",valueRenderOption="FORMATTED_VALUE").execute().get("values",[])
+    if TAB not in names:
+        api.spreadsheets().batchUpdate(spreadsheetId=sheet_id,body={"requests":[{"addSheet":{"properties":{"title":TAB}}}]}).execute()
+    headers=api.spreadsheets().values().get(spreadsheetId=sheet_id,range="Instructions!A1:J1").execute().get("values",[])
+    old_headers=HEADERS[:8]
+    if not headers or not headers[0]:
+        api.spreadsheets().values().update(spreadsheetId=sheet_id,range="Instructions!A1:J1",valueInputOption="RAW",body={"values":[HEADERS]}).execute()
+    else:
+        current=headers[0]
+        if current[:8]!=old_headers:
+            raise RuntimeError("Instructions tab schema mismatch")
+        extras=current[8:10]
+        if any(value and value not in HEADERS[8:] for value in extras):
+            raise RuntimeError("Instructions tab schema mismatch")
+        if current[:10]!=HEADERS:
+            api.spreadsheets().values().update(spreadsheetId=sheet_id,range="Instructions!I1:J1",valueInputOption="RAW",body={"values":[HEADERS[8:]]}).execute()
+    rows=api.spreadsheets().values().get(spreadsheetId=sheet_id,range="Instructions!A2:J",valueRenderOption="FORMATTED_VALUE").execute().get("values",[])
     import uuid
-    stamp=now.strftime("%Y-%m-%d %H:%M:%S %Z"); updates=[]
+    supported={"DIRECTOR","AUTO","AI_DRAFT","STREAM SCOUT","SHORTS PRODUCER","LONG-FORM EDITOR","CREATIVE & VOICE PRODUCER","CONTENT STRATEGIST & SEO LEAD","PUBLISHING & COMMUNITY MANAGER","ANALYTICS & QUALITY LEAD"}
+    stamp=now.strftime("%Y-%m-%d %H:%M:%S %Z")
+    updates=[]
     for n,row in enumerate(rows,start=2):
-        instruction=row_value(row,2)
-        target=row_value(row,3).upper()
-        status=row_value(row,4).upper()
-        if status == "ACKNOWLEDGED" and target != "AI_DRAFT":
-            # Repair rows acknowledged by earlier scheduler versions even though
-            # their target had no connected handler.
-            v=[row_value(row,i) for i in range(8)]
-            v[4]="BLOCKED"; v[6]=stamp
-            v[7]="No action taken: this target is not connected to an automated handler."
-            updates.append({"range":f"Instructions!A{n}:H{n}","values":[v]})
+        v=[row_value(row,i) for i in range(10)]
+        instruction=v[2]
+        target=v[3].strip().upper()
+        status=v[4].upper()
+        if not instruction:
             continue
-        if not instruction or status not in ("","NEW"): continue
-        v=[row_value(row,i) for i in range(8)]
+        if not target and status in ("","NEW"):
+            target="DIRECTOR"
+            v[3]=target
+        if status=="ACKNOWLEDGED" and target not in supported:
+            v[4]="BLOCKED"; v[6]=stamp; v[7]="No action taken: choose Director or one of the seven active specialists."; v[9]="BLOCKED: unsupported target"
+            updates.append({"range":f"Instructions!A{n}:J{n}","values":[v]})
+            continue
+        if status not in ("","NEW"):
+            continue
         v[0]=v[0] or f"PMI-{uuid.uuid4().hex[:12].upper()}"
         v[1]=v[1] or stamp
         v[5]=stamp
-        if target == "AI_DRAFT":
-            v[4]="ACKNOWLEDGED"; v[6]=""
-            v[7]="Received; queued for the AI draft handler."
+        v[6]=""
+        v[8]=""
+        if target not in supported:
+            v[4]="BLOCKED"
+            v[7]="No action taken: choose Director or one of the seven active specialists."
+            v[9]="BLOCKED: unsupported target"
         else:
-            v[4]="BLOCKED"; v[6]=stamp
-            v[7]="No action taken: this target is not connected to an automated handler."
-        updates.append({"range":f"Instructions!A{n}:H{n}","values":[v]})
-    if updates: api.spreadsheets().values().batchUpdate(spreadsheetId=sheet_id,body={"valueInputOption":"RAW","data":updates}).execute()
+            v[4]="ACKNOWLEDGED"
+            v[7]="Received by Director; queued for agent assignment."
+            v[9]="QUEUED"
+        updates.append({"range":f"Instructions!A{n}:J{n}","values":[v]})
+    if updates:
+        api.spreadsheets().values().batchUpdate(spreadsheetId=sheet_id,body={"valueInputOption":"RAW","data":updates}).execute()
     return len(updates)
 def should_sync(api,sheet_id,now):
     if os.environ.get("GITHUB_EVENT_NAME")=="workflow_dispatch": return True
@@ -89,15 +109,17 @@ def main():
     os.environ["GOOGLE_SHEET_ID"]=sheet_id
     try:
         CURRENT_STAGE="reading instruction queue"
-        api=sheets_service(); ack=process_inbox(api,sheet_id,now)
-        CURRENT_STAGE="processing the AI draft queue"
-        from gemini_drafts import GeminiRequestError, process_one
+        from agent_director import GeminiRequestError, ensure_agent_dashboard, process_one
+        api=sheets_service()
+        ensure_agent_dashboard(api,sheet_id)
+        ack=process_inbox(api,sheet_id,now)
+        CURRENT_STAGE="processing the CEO instruction queue"
         try:
             ai_note=process_one(api,sheet_id)
         except GeminiRequestError as exc:
             # A missing key, exhausted free quota, or transient API failure must
             # not stop analytics or the daily report. The row remains pending.
-            ai_note=f"AI draft pending ({exc}); other scheduled tasks will continue."
+            ai_note=f"CEO task pending ({exc}); other scheduled tasks will continue."
         CURRENT_STAGE="checking analytics schedule"
         analytics_note="not due/already synced"
         if should_sync(api,sheet_id,now):
@@ -113,7 +135,7 @@ def main():
         status=getattr(getattr(exc,"resp",None),"status","unknown"); print(f"Scheduled run failed while {CURRENT_STAGE} (HTTP {status}); response body omitted."); return 1
     except Exception as exc:
         print(f"Scheduled run failed while {CURRENT_STAGE} ({type(exc).__name__}); details omitted."); return 1
-    summary=f"## PlayStation Mania scheduler\n- IST time: `{now:%Y-%m-%d %H:%M %Z}`\n- New instructions acknowledged: {ack}\n- AI: {ai_note}\n- YouTube: {analytics_note}\n- Daily email: {report_note}"
+    summary=f"## PlayStation Mania scheduler\n- IST time: `{now:%Y-%m-%d %H:%M %Z}`\n- New instructions acknowledged: {ack}\n- CEO task progress: {ai_note}\n- YouTube: {analytics_note}\n- Daily email: {report_note}"
     print(summary)
     p=os.environ.get("GITHUB_STEP_SUMMARY")
     if p:
